@@ -109,6 +109,12 @@ Pick one of seven pastel colours in Settings, and the window, the glass and the 
 
 Download `Proof.zip` from the [latest release](../../releases/latest), unzip it, and drag Proof to Applications. Proof needs macOS 26 or later on an Apple silicon Mac, and speaks English, Japanese and Simplified Chinese.
 
+Or install it with [Homebrew](https://brew.sh):
+
+```sh
+brew install --cask kano5266/proof/proof
+```
+
 Once a day, Proof checks GitHub for a new release and, if there is one, says so in the sidebar. It sends nothing else. You can turn this off in Settings › General.
 
 To try Proof without a paper of your own, build the demo: `cd demo && pdflatex -synctex=1 demo.tex`.

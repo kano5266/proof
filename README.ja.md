@@ -109,6 +109,12 @@ Proof は LaTeX が PDF を書き換えるたびに読み込み直し、読ん�
 
 [最新のリリース](../../releases/latest)から `Proof.zip` をダウンロードして展開し、Proof を「アプリケーション」へドラッグします。macOS 26 以降を搭載した Apple シリコンの Mac が必要です。表示は英語、日本語、簡体字中国語に対応しています。
 
+[Homebrew](https://brew.sh) でもインストールできます：
+
+```sh
+brew install --cask kano5266/proof/proof
+```
+
 Proof は 1 日に 1 回 GitHub で新しいリリースを確認し、あればサイドバーでお知らせします。それ以外には何も送信しません。設定 › 一般 でオフにできます。
 
 手元に論文がなくても、デモをビルドして試せます：`cd demo && pdflatex -synctex=1 demo.tex`

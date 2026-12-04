@@ -109,6 +109,12 @@ LaTeX 每次重写 PDF，Proof 都会重新载入并保持你的阅读位置。S
 
 从[最新版本](../../releases/latest)下载 `Proof.zip`，解压后把 Proof 拖到“应用程序”文件夹。需要运行 macOS 26 或更高版本的 Apple 芯片 Mac。界面支持英文、日文和简体中文。
 
+也可以用 [Homebrew](https://brew.sh) 安装：
+
+```sh
+brew install --cask kano5266/proof/proof
+```
+
 Proof 每天在 GitHub 上检查一次新版本，如有更新，会在边栏提示。除此之外不发送任何内容。可以在设置 › 通用中关闭。
 
 手头没有论文也能试用，编译附带的示例即可：`cd demo && pdflatex -synctex=1 demo.tex`

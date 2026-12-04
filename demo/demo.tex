@@ -1,0 +1,144 @@
+% Proof's demo paper, for the public README's screenshots (tools/proof-export/demo/build.sh): our own text, so it can be
+% shown freely. Its study and its numbers are invented for illustration, and it says so on its first page.
+\documentclass[10pt,twocolumn]{article}
+\usepackage[margin=0.8in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage[ruled,vlined,linesnumbered]{algorithm2e}
+\usepackage[numbers,sort]{natbib}
+\usepackage[colorlinks,linkcolor=blue!60!black,citecolor=green!40!black,urlcolor=blue!60!black]{hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{definition}{Definition}
+
+\title{Where Did That Figure Go?\\[2pt] \large Looking Things Up While Reading a Paper}
+\author{Ada Demo \and Ben Example\\[2pt] \small A demonstration document for Proof}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Reading a research paper means looking things up: a figure on another page, an equation from the previous section, a
+citation in the bibliography. Each lookup costs a jump and a jump back. We describe a simple model of that cost, a
+procedure that removes most of it by showing the target where the reader already is, and a small illustrative study.%
+\footnote{This paper is a demonstration document. Its study and every number in it are invented for illustration.}
+\end{abstract}
+
+\section{Introduction}\label{sec:intro}
+A paper is read out of order. A sentence on page three refers to Figure~\ref{fig:cost}, the next one to
+Equation~\eqref{eq:cost}, and a paragraph later to the related work it builds on~\citep{knuth1984,lamport1994,mittelbach2004}. Every
+reference asks the reader to leave the sentence, find the target, and come back to the same place.
+
+We make three points. Section~\ref{sec:model} gives a model of the cost of a lookup, and Theorem~\ref{thm:preview} shows
+when a preview beats a jump. Section~\ref{sec:method} describes the procedure, Algorithm~\ref{alg:preview}, which cuts a
+target from its page by its kind. Section~\ref{sec:study} reports an illustrative study, summarised in
+Table~\ref{tab:study}.
+
+\section{A Model of Looking Things Up}\label{sec:model}
+Let a reader be at position $x$ in the text and follow a reference to a target at position $y$. A jump costs the time to
+find $y$, read it, and find $x$ again:
+\begin{equation}\label{eq:cost}
+  c_{\text{jump}}(x, y) = \alpha \log\bigl(1 + |x - y|\bigr) + r + \beta,
+\end{equation}
+where $r$ is the time to read the target, $\alpha$ the cost of distance and $\beta$ the cost of finding the way back.
+
+\begin{definition}\label{def:preview}
+A \emph{preview} shows the target beside the reference, so that $c_{\text{preview}} = \gamma + r$ for a constant
+$\gamma$, the time to recognise what is shown.
+\end{definition}
+
+\begin{theorem}\label{thm:preview}
+A preview costs less than a jump whenever $\alpha \log(1 + |x - y|) + \beta > \gamma$; in particular, for every target
+on another page when $\beta > \gamma$.
+\end{theorem}
+
+\begin{proof}
+Subtract $c_{\text{preview}}$ from Equation~\eqref{eq:cost}: the reading time $r$ cancels, and the remainder is positive
+exactly under the stated condition. The logarithm is non-negative, which gives the second part.
+\end{proof}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=\columnwidth, height=4.6cm, xlabel={distance to the target (pages)}, ylabel={seconds per lookup},
+  xmin=0, xmax=12, ymin=0, ymax=9, legend pos=north west, legend style={font=\small, draw=none, fill=none},
+  grid=major, grid style={gray!20}, tick label style={font=\small}, label style={font=\small}]
+\addplot[thick, blue!70!black, mark=*, mark size=1.4pt] coordinates {(0,1.9) (1,3.6) (2,4.4) (3,4.9) (4,5.3) (6,5.9) (8,6.3) (10,6.7) (12,7.0)};
+\addplot[thick, green!45!black, mark=square*, mark size=1.4pt] coordinates {(0,1.8) (1,2.0) (2,2.1) (3,2.1) (4,2.2) (6,2.2) (8,2.3) (10,2.3) (12,2.4)};
+\legend{jump and come back, preview}
+\end{axis}
+\end{tikzpicture}
+\caption{The cost of one lookup as the target moves away from the reader, for a jump and for a preview (illustrative
+data). A jump grows with the distance, as Equation~\eqref{eq:cost} predicts; a preview does not.}
+\label{fig:cost}
+\end{figure}
+
+\section{Showing the Target in Place}\label{sec:method}
+A preview needs to know what the target is, because a fixed window around it cuts a figure in half or shows a footnote
+with half a page of unrelated text. Algorithm~\ref{alg:preview} reads the kind of the target from the first line found
+there and cuts accordingly.
+
+\begin{algorithm}[t]
+\caption{Cutting a target by its kind}\label{alg:preview}
+\KwIn{a reference $\rho$ and its target $y$ on page $p$}
+\KwOut{a rectangle of $p$ to show beside $\rho$}
+$\ell \gets$ the first line of $p$ at or below $y$\;
+\uIf{$\ell$ opens a section heading}{\Return the heading and its first paragraph}
+\uElseIf{$\ell$ opens a theorem, a lemma or a definition}{\Return the statement, up to its proof}
+\uElseIf{a line near $y$ ends with the label in brackets}{\Return the display, up to that line}
+\uElseIf{a caption carries the label}{\Return the float, grown from its caption through its drawing}
+\Else{\Return a window of the column around $y$}
+\end{algorithm}
+
+\begin{lemma}\label{lem:window}
+The window of the last line of Algorithm~\ref{alg:preview} always contains $y$, whatever the page's layout.
+\end{lemma}
+
+\begin{proof}
+The window is taken from the column that holds $y$ and starts one line above it.
+\end{proof}
+
+\section{An Illustrative Study}\label{sec:study}
+Twelve imagined readers each read the same paper twice, once jumping to every reference and once with previews. Table~\ref{tab:study}
+gives the time spent on lookups and how often a reader lost their place, by the kind of target. Previews help most for
+figures and citations, which usually sit furthest away, in line with Theorem~\ref{thm:preview} and
+Figure~\ref{fig:cost}.
+
+\begin{table}[t]
+\centering
+\caption{Time per lookup and readers who lost their place, by the kind of target (illustrative data).}
+\label{tab:study}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+ & \multicolumn{2}{c}{seconds} & \multicolumn{2}{c}{lost place} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+target & jump & preview & jump & preview \\
+\midrule
+section & 5.8 & 2.6 & 4 & 0 \\
+theorem & 4.9 & 2.4 & 3 & 0 \\
+equation & 3.7 & 1.9 & 2 & 0 \\
+figure & 6.4 & 2.3 & 5 & 1 \\
+citation & 7.1 & 2.2 & 6 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Conclusion}\label{sec:conclusion}
+Most of a lookup's cost is finding the way back, and a preview removes it. Cutting the target by its kind, as in
+Section~\ref{sec:method}, keeps the preview small enough to sit beside the sentence that asked for it.
+
+\begin{thebibliography}{9}
+\bibitem[Knuth(1984)]{knuth1984} Donald E. Knuth. \emph{The \TeX book}. Addison-Wesley, 1984.
+\bibitem[Lamport(1994)]{lamport1994} Leslie Lamport. \emph{\LaTeX: A Document Preparation System}. Addison-Wesley,
+  second edition, 1994.
+\bibitem[Mittelbach et~al.(2004)]{mittelbach2004} Frank Mittelbach, Michel Goossens, Johannes Braams, David Carlisle,
+  and Chris Rowley. \emph{The \LaTeX\ Companion}. Addison-Wesley, second edition, 2004.
+\end{thebibliography}
+
+\end{document}

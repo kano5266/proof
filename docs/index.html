@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proof, a PDF reader for papers</title>
+<meta name="description" content="A native Mac PDF reader for papers, made for LaTeX and Vim users. SyncTeX forward and inverse search, a diff of every build, previews of what a reference points to, and Vim keys. Made in Swift for the Mac, under 6 MB.">
+<link rel="icon" href="images/icon.png">
+<link rel="alternate" hreflang="en" href="./"><link rel="alternate" hreflang="ja" href="ja/"><link rel="alternate" hreflang="zh-Hans" href="zh-Hans/">
+<!-- Proof's website: Proof itself, filmed (films/, tools/proof-export/motion.sh site: the public build on the demo paper,
+     each scene played by its trial hooks), each film playing by itself once it comes into view and its steps lit as it
+     reaches them; a step clicked plays from there. The films are recorded by day and at night and the page's switch
+     takes the one that matches. Beside the sync film, the editor: the demo's source, its cursor on the line each step
+     names. It opens by day; the switch is remembered. A film's steps are one bar for the whole film, cut at the steps,
+     each step's part as long as the step lasts (under the first film by width, beside the others by height), filling at
+     one speed as the film plays, in the colour the film was made in (prototype/proof-site-steps-compare.html, E).
+     The page goes a page at a time, as slides do: each scene a page a screen tall, the browser snapping to each
+     and never past one in a gesture; only in a window where every page fits (prototype/proof-site-scenes-compare.html,
+     I). Download joins the top right corner once the hero's has scrolled away. A mark a page at the left edge says
+     which page is shown and goes to any; the hero is laid out as the other pages, its film beside its name and steps;
+     all the keys are on a card over the page (prototype/proof-site-header-compare.html, H). Each page says a sentence
+     or two; the editor's setup and all the keys are on cards, each growing out of its button
+     (prototype/proof-site-cards-compare.html, C). A film plays once as its page comes into view and stops on its last
+     frame; Replay, under its steps, plays it again. The ground is neutral, to sit under every film's colour; the
+     page's mark at the left takes its film's pen. Day and night cross-fade. proof-term, its sister app, has a page of its
+     own (term.html), reached from a pill at the top right as Proof's is from its; the two share site.css and site.js. -->
+<script>
+  /* pages only while every page fits the window; below 700 px the copy beside a film no longer does */
+  const ROOMY = matchMedia("(min-width: 901px) and (min-height: 700px) and (prefers-reduced-motion: no-preference)");
+  const roomy = () => document.documentElement.classList.toggle("pages", ROOMY.matches);
+  roomy(); ROOMY.addEventListener("change", roomy);
+</script>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<script>try { if (localStorage.getItem("proof-night") === "1") document.body.classList.add("night"); } catch (e) {}</script>
+<div class="corner l"><a class="brand glass" href="#top"><img src="images/icon.png" alt=""><span>Proof</span></a></div>
+<nav class="marks" aria-label="Pages"><a href="#top"><span class="glass">Proof</span></a><a href="#sync"><span class="glass">Editor</span></a><a href="#diff"><span class="glass">Diff</span></a><a href="#marks"><span class="glass">Marks</span></a><a href="#keys"><span class="glass">Keys</span></a><a href="#design"><span class="glass">Design</span></a><a href="#install"><span class="glass">Install</span></a></nav>
+<div class="corner r">
+  <a class="pill-get" href="https://github.com/kano5266/proof/releases/latest">Download</a>
+  <a class="sister glass" href="term.html"><svg class="tile" viewBox="0 0 28 28" aria-hidden="true"><rect x=".5" y=".5" width="27" height="27" rx="6.5" fill="#1b1c22" stroke="rgba(255,255,255,.2)"/><path d="M8.5 10l4 4-4 4" fill="none" stroke="#dcdce3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.5 18.5h5.5" stroke="#dcdce3" stroke-width="2" stroke-linecap="round"/></svg><span class="tname">proof-term</span></a>
+  <details class="langmenu"><summary class="round glass" aria-label="Language" title="Language"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg></summary><nav class="langs glass" aria-label="Languages"><a href="./" lang="en" hreflang="en" aria-current="page">English</a><a href="ja/" lang="ja" hreflang="ja">日本語</a><a href="zh-Hans/" lang="zh-Hans" hreflang="zh-Hans">简体中文</a></nav></details>
+  <a class="round glass" href="https://github.com/kano5266/proof" aria-label="Source on GitHub" title="Source on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+  <button class="round glass" id="appearance" aria-label="Night" title="Night"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+</div>
+
+<header class="hero wrap" id="top">
+  <p class="fix">Vim + LaTeX + Mac = <span class="hand">Proof</span></p>
+  <div class="intro">
+    <div class="name"><img src="images/icon.png" alt=""><div><div class="title"><h1>Proof</h1><span class="chips"><span class="chip own">macOS only</span></span></div><p>Made for <b>Vim</b>. Made for <b>LaTeX</b>. Made for the <b>Mac</b>.</p></div></div>
+    <div class="get"><a class="download" href="https://github.com/kano5266/proof/releases/latest">Download Proof</a><p class="needs">Made in Swift for the Mac, light and quick. Free and open source. macOS&nbsp;26 or later on Apple silicon. Under&nbsp;6&nbsp;MB.</p></div>
+  </div>
+  <div class="film" data-film="refs"></div>
+  <ol class="steps" data-steps="refs"></ol>
+</header>
+
+<main>
+  <section class="feature wrap" id="sync">
+    <div class="copy">
+      <h2>Next to your editor</h2>
+      <p>Proof reloads the PDF whenever LaTeX rewrites it, and keeps your place. <span class="hl" style="--hl-i: 0">SyncTeX</span> works both ways: forward search from your editor jumps to the line and marks it, and ⌘&#8209;click on the page, the inverse search, takes you back to the source. Set up in minutes for <span class="hl" style="--hl-i: 1">vimtex</span>, LaTeX Workshop in VS Code, Zed, Emacs and more.</p>
+      <ol class="steps" data-steps="sync"></ol>
+      <button class="open-card" type="button" data-card="sync"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg></i>Set up your editor</button>
+    </div>
+    <div class="stage"><div class="term" id="term" aria-hidden="true"></div><div class="film" data-film="sync"></div></div>
+  </section>
+
+  <section class="feature wrap" id="diff">
+    <div class="copy">
+      <h2>What each build changed</h2>
+      <p>Press ⌘D after a build to see what it changed: removed words in pink, new ones in green.</p>
+      <ol class="steps" data-steps="diff"></ol>
+    </div>
+    <div class="film" data-film="diff"></div>
+  </section>
+
+  <section class="feature wrap" id="marks">
+    <div class="copy">
+      <h2>Highlights, notes and shapes</h2>
+      <p>Select text and a small bar appears: pick a colour to highlight or underline it. Marks are saved in the PDF, so Preview and other apps show them too.</p>
+      <ol class="steps" data-steps="marks"></ol>
+    </div>
+    <div class="film" data-film="marks"></div>
+  </section>
+
+  <section class="feature wrap" id="keys">
+    <div class="copy">
+      <h2>Everything with Vim keys</h2>
+      <p>Every command has a key, and ⌘P finds any of them by name. <kbd>f</kbd> puts a label on every link and button, so you can click it by typing.</p>
+      <ol class="steps" data-steps="keys"></ol>
+      <button class="open-card" type="button" data-card="keys"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg></i>All the keys</button>
+    </div>
+    <div class="film" data-film="keys"></div>
+  </section>
+
+  <section class="feature wrap" id="design">
+    <div class="copy">
+      <h2>Quiet, in Liquid Glass</h2>
+      <p>No toolbar stands between you and the page. A handful of glass buttons float at its edges, in macOS's own material.</p>
+      <ol class="steps" data-steps="tour"></ol>
+    </div>
+    <div class="film" data-film="tour"></div>
+  </section>
+
+
+  <section class="install wrap" id="install">
+    <div>
+      <h2>Install</h2>
+      <p>Download <a href="https://github.com/kano5266/proof/releases/latest">Proof.zip</a> from the latest release, unzip it, and drag Proof to Applications. It needs macOS 26 or later on an Apple silicon Mac, and speaks English, Japanese and Simplified Chinese.</p>
+    </div>
+    <div>
+      <h2>With LaTeX</h2>
+      <p>SyncTeX works with any TeX distribution (MacTeX, Homebrew's texlive, TinyTeX, Tectonic). Build with <code>-synctex=1</code>; latexmk with vimtex, LaTeX Workshop and texlab do that for you.</p>
+      <div class="more"><a href="https://github.com/kano5266/proof/blob/main/docs/editors.md" data-card="sync">Editor setup</a><a href="https://github.com/kano5266/proof/blob/main/docs/keys.md" data-card="keys">Keys</a><a href="https://github.com/kano5266/proof">Source</a></div>
+    </div>
+    <div class="sister-note glass">
+      <div><h3>Want the PDF in your terminal? Try proof-term.</h3><p>Proof's sister app reads the same way in Ghostty or kitty: real pages, SyncTeX both ways with vimtex and Vim keys, inside tmux and over SSH, on macOS and Linux.</p></div>
+      <a class="sister" href="term.html"><svg class="tile" viewBox="0 0 28 28" aria-hidden="true"><rect x=".5" y=".5" width="27" height="27" rx="6.5" fill="#1b1c22" stroke="rgba(255,255,255,.2)"/><path d="M8.5 10l4 4-4 4" fill="none" stroke="#dcdce3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.5 18.5h5.5" stroke="#dcdce3" stroke-width="2" stroke-linecap="round"/></svg>See&nbsp;<span class="tname">proof-term</span></a>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">Proof is free and open source under the <a href="https://github.com/kano5266/proof/blob/main/LICENSE">MIT licence</a>; the name and the icon are not covered by it. The paper in the films is a demonstration, its study invented.</footer>
+<dialog class="card" id="card-sync" aria-labelledby="card-sync-title" tabindex="-1">
+  <header><h2 id="card-sync-title">Set up your editor</h2><button class="round close" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></header>
+  <p>Neovim with vimtex takes three lines:</p><pre>vim.g.vimtex_view_method = "general"
+vim.g.vimtex_view_general_viewer = "/Applications/Proof.app/Contents/MacOS/Proof"
+vim.g.vimtex_view_general_options = "sync @pdf @line @tex"</pre><p>VS Code, Cursor, Zed, MacVim, Emacs, Sublime Text and TeXstudio take a few. Settings › LaTeX shows the lines for the editor you choose, with Proof's own path, ready to copy, and ⌘-click opens that editor at the line.</p><p>Build with <code>-synctex=1</code>; latexmk with vimtex, LaTeX Workshop and texlab do that for you.</p><p class="foot">Every editor's lines: <a href="https://github.com/kano5266/proof/blob/main/docs/editors.md">editors.md</a> on GitHub.</p>
+</dialog>
+<dialog class="card keycard" id="card-keys" aria-labelledby="keycard-title" tabindex="-1">
+  <header><h2 id="keycard-title">Keys</h2><button class="round close" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></header>
+  <div class="cols"><div class="group"><h3>Moving</h3><ul class="keylist"><li><span><kbd>j</kbd> <kbd>k</kbd></span><span>scroll a little</span></li><li><span><kbd>d</kbd> <kbd>u</kbd></span><span>half a screen</span></li><li><span><kbd>Space</kbd></span><span>a screen</span></li><li><span><kbd>h</kbd> <kbd>l</kbd></span><span>sideways, zoomed in</span></li><li><span><kbd>gg</kbd> <kbd>G</kbd> <kbd>12G</kbd></span><span>the start, the end, page 12</span></li><li><span><kbd>Ctrl</kbd><kbd>o</kbd> <kbd>Ctrl</kbd><kbd>i</kbd></span><span>back to where you jumped from, and forward</span></li></ul></div><div class="group"><h3>Finding</h3><ul class="keylist"><li><span><kbd>/</kbd></span><span>search as you type</span></li><li><span><kbd>n</kbd> <kbd>N</kbd></span><span>the next and previous match</span></li><li><span><kbd>f</kbd></span><span>label every link and button, type one to click it</span></li><li><span><kbd>⌘</kbd><kbd>P</kbd></span><span>the command palette, every command by name</span></li></ul></div><div class="group"><h3>Seeing</h3><ul class="keylist"><li><span><kbd>+</kbd> <kbd>-</kbd> <kbd>0</kbd> <kbd>z</kbd></span><span>zoom in, out, the page's width, the whole page</span></li><li><span><kbd>t</kbd> <kbd>T</kbd></span><span>the contents, the pages</span></li><li><span><kbd>⌥</kbd><kbd>⌘</kbd><kbd>4</kbd></span><span>your highlights and notes</span></li><li><span><kbd>i</kbd></span><span>the page dark</span></li></ul></div><div class="group"><h3>Marking</h3><ul class="keylist"><li><span><kbd>⌃</kbd><kbd>⌘</kbd><kbd>H</kbd></span><span>highlight the selection</span></li><li><span><kbd>⌃</kbd><kbd>⌘</kbd><kbd>U</kbd></span><span>underline it</span></li><li><span><kbd>⌃</kbd><kbd>⌘</kbd><kbd>N</kbd></span><span>highlight it with a note</span></li><li><span><kbd>⇧</kbd><kbd>⌘</kbd><kbd>A</kbd></span><span>the tools: notes, text, pen, shapes</span></li></ul></div><div class="group"><h3>With LaTeX</h3><ul class="keylist"><li><span><kbd>⌘</kbd>-click</span><span>the source line in your editor</span></li><li><span><kbd>⌘</kbd><kbd>D</kbd></span><span>what the last build changed</span></li><li><span><kbd>]c</kbd> <kbd>[c</kbd></span><span>the next and previous change</span></li></ul></div></div>
+  <footer>Turn Vim keys off in Settings and Proof takes the Mac's own keys. Every key, in full: <a href="https://github.com/kano5266/proof/blob/main/docs/keys.md">keys.md</a> on GitHub.</footer>
+</dialog>
+
+<script src="films/source.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

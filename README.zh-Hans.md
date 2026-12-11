@@ -8,12 +8,7 @@
 
 <p align="center"><a href="README.md">English</a> · <a href="README.ja.md">日本語</a> · 简体中文</p>
 
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/motion-dark.gif">
-  <img src="docs/images/motion-light.gif" width="800" alt="Proof in motion: a card grows out of a link and goes, the sidebar slides in, the tool rail's glass opens and the Shape tool's settings appear beside it, then all are put away.">
-</picture>
-</p>
+<p align="center"><img src="docs/images/motion-light.gif" width="800" alt="Proof in motion: a card grows out of a link and goes, the sidebar slides in, the tool rail's glass opens and the Shape tool's settings appear beside it, then all are put away."></p>
 
 Proof 是为写论文、读论文的人打造的 PDF 阅读器。LaTeX 一编译完成就立即显示，页面与源码双向关联，正文提到的图、公式或参考文献，就显示在那句话旁边。
 
@@ -25,34 +20,19 @@ Proof 是为写论文、读论文的人打造的 PDF 阅读器。LaTeX 一编译
 
 ## 就在编辑器旁边
 
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/sync-dark.gif">
-  <img src="docs/images/sync-light.gif" width="800" alt="Lines shown from the editor: Proof jumps to each and marks it, on this page and on the next.">
-</picture>
-</p>
+<p align="center"><img src="docs/images/sync-light.gif" width="800" alt="Lines shown from the editor: Proof jumps to each and marks it, on this page and on the next."></p>
 
 LaTeX 每次重写 PDF，Proof 都会重新载入并保持你的阅读位置。SyncTeX 双向可用：正向搜索（编辑器的“在 PDF 中显示”）会跳到对应的行并标出它；反向搜索（在页面上 Cmd+点按）让编辑器回到源码。使用 Neovim 和 vimtex 只需三行设置；VS Code 配合 LaTeX Workshop、Cursor、Zed、MacVim、Emacs 和 Sublime Text 也只需几行。全部写在 [docs/editors.md](docs/editors.md)（英文）和设置 › LaTeX 中，可直接复制。
 
 ## 每次编译改了什么
 
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/diff-dark.gif">
-  <img src="docs/images/diff-light.gif" width="800" alt="A build rewrites the PDF and Proof reads it in place; Cmd+D shows the previous build above the new one, removed words in pink and new ones in green, and ]c steps through the changes.">
-</picture>
-</p>
+<p align="center"><img src="docs/images/diff-light.gif" width="800" alt="A build rewrites the PDF and Proof reads it in place; Cmd+D shows the previous build above the new one, removed words in pink and new ones in green, and ]c steps through the changes."></p>
 
 编译后按 Cmd+D，Proof 会把上一次编译放在这次的上方，删除的文字标为粉色，新增的标为绿色。只是移动了位置的内容不算改动。用 `]c` 和 `[c` 在改动之间跳转。之前的编译都会保留，可以和其中任何一次比较。
 
 ## 就地查看引用的内容
 
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/refs-dark.gif">
-  <img src="docs/images/refs-light.gif" width="800" alt="The pointer rests on a reference and a card shows what it points to, cut from its page; a theorem shows its statement; a click goes there, and Ctrl-o comes back to the sentence.">
-</picture>
-</p>
+<p align="center"><img src="docs/images/refs-light.gif" width="800" alt="The pointer rests on a reference and a card shows what it points to, cut from its page; a theorem shows its statement; a click goes there, and Ctrl-o comes back to the sentence."></p>
 
 把指针停在链接上，卡片就会显示它指向的内容，并裁剪得恰到好处：图和表连同标题，定理连同陈述，公式连同编号，章节的开头，脚注，或参考文献条目。点按即可跳转，按 Ctrl-o 回到刚才那句话。
 
@@ -60,23 +40,13 @@ LaTeX 每次重写 PDF，Proof 都会重新载入并保持你的阅读位置。S
 
 ## 高亮、笔记和形状
 
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/marks-dark.gif">
-  <img src="docs/images/marks-light.gif" width="800" alt="Text selected and highlighted from the bar over it, a note added, and a shape drawn from the tool rail.">
-</picture>
-</p>
+<p align="center"><img src="docs/images/marks-light.gif" width="800" alt="Text selected and highlighted from the bar over it, a note added, and a shape drawn from the tool rail."></p>
 
 选中文字会出现一个小工具条：选一种颜色即可高亮或加下划线，也可以附上笔记。右侧的批注工具里有便笺、文本、画笔和形状，每种都有自己的颜色和粗细。批注以标准注释保存在 PDF 里，“预览”等其他应用也能显示，边栏会按阅读顺序列出所有批注。
 
 ## 一切都能用 Vim 按键完成
 
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/keys-dark.gif">
-  <img src="docs/images/keys-light.gif" width="800" alt="Proof used from the keyboard, each key shown as it is pressed: j and d scroll, f puts a label on every link and typing one follows it, Ctrl-O comes back, and Cmd+P finds Dark Page by its name.">
-</picture>
-</p>
+<p align="center"><img src="docs/images/keys-light.gif" width="800" alt="Proof used from the keyboard, each key shown as it is pressed: j and d scroll, f puts a label on every link and typing one follows it, Ctrl-O comes back, and Cmd+P finds Dark Page by its name."></p>
 
 每个命令都有按键，命令面板可以按名称找到任何命令。按 `f` 会给每个链接和按钮加上标签，输入标签即可点按。以下是默认开启的 Vim 按键：
 

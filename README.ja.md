@@ -8,12 +8,7 @@
 
 <p align="center"><a href="README.md">English</a> · 日本語 · <a href="README.zh-Hans.md">简体中文</a></p>
 
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/motion-dark.gif">
-  <img src="docs/images/motion-light.gif" width="800" alt="Proof in motion: a card grows out of a link and goes, the sidebar slides in, the tool rail's glass opens and the Shape tool's settings appear beside it, then all are put away.">
-</picture>
-</p>
+<p align="center"><img src="docs/images/motion-light.gif" width="800" alt="Proof in motion: a card grows out of a link and goes, the sidebar slides in, the tool rail's glass opens and the Shape tool's settings appear beside it, then all are put away."></p>
 
 Proof は、論文を書き、論文を読む人のための PDF リーダーです。LaTeX のビルドができた瞬間に表示し、ページとソースを双方向に結び、本文が指す図・数式・参考文献をその文のすぐ横に表示します。
 
@@ -25,34 +20,19 @@ Proof は、論文を書き、論文を読む人のための PDF リーダーで
 
 ## エディタの隣で
 
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/sync-dark.gif">
-  <img src="docs/images/sync-light.gif" width="800" alt="Lines shown from the editor: Proof jumps to each and marks it, on this page and on the next.">
-</picture>
-</p>
+<p align="center"><img src="docs/images/sync-light.gif" width="800" alt="Lines shown from the editor: Proof jumps to each and marks it, on this page and on the next."></p>
 
 Proof は LaTeX が PDF を書き換えるたびに読み込み直し、読んでいた位置を保ちます。SyncTeX は双方向です。順方向検索（エディタの「PDF で表示」）でその行へ移動して印を付け、逆方向検索（ページを Cmd+クリック）でエディタがソースへ戻ります。Neovim と vimtex なら設定は 3 行です。VS Code と LaTeX Workshop、Cursor、Zed、MacVim、Emacs、Sublime Text も数行で使えます。どれも [docs/editors.md](docs/editors.md)（英語）と 設定 › LaTeX にあり、そのままコピーできます。
 
 ## ビルドごとの変更
 
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/diff-dark.gif">
-  <img src="docs/images/diff-light.gif" width="800" alt="A build rewrites the PDF and Proof reads it in place; Cmd+D shows the previous build above the new one, removed words in pink and new ones in green, and ]c steps through the changes.">
-</picture>
-</p>
+<p align="center"><img src="docs/images/diff-light.gif" width="800" alt="A build rewrites the PDF and Proof reads it in place; Cmd+D shows the previous build above the new one, removed words in pink and new ones in green, and ]c steps through the changes."></p>
 
 ビルドのあと Cmd+D を押すと、前回のビルドを今回のビルドの上に並べ、削除された語をピンクで、追加された語を緑で示します。移動しただけのものは変更とみなしません。`]c` と `[c` で変更箇所を移動できます。過去のビルドも残るので、どのビルドとも比べられます。
 
 ## 参照先をその場で見る
 
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/refs-dark.gif">
-  <img src="docs/images/refs-light.gif" width="800" alt="The pointer rests on a reference and a card shows what it points to, cut from its page; a theorem shows its statement; a click goes there, and Ctrl-o comes back to the sentence.">
-</picture>
-</p>
+<p align="center"><img src="docs/images/refs-light.gif" width="800" alt="The pointer rests on a reference and a card shows what it points to, cut from its page; a theorem shows its statement; a click goes there, and Ctrl-o comes back to the sentence."></p>
 
 リンクにポインタを置くと、参照先がカードに収まって表示されます。図や表はキャプションとともに、定理は主張を、数式は番号を、節は冒頭を、脚注や参考文献の項目もそのまま。クリックすればそこへ移動し、Ctrl-o で元の文に戻れます。
 
@@ -60,23 +40,13 @@ Proof は LaTeX が PDF を書き換えるたびに読み込み直し、読ん�
 
 ## ハイライト、メモ、シェイプ
 
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/marks-dark.gif">
-  <img src="docs/images/marks-light.gif" width="800" alt="Text selected and highlighted from the bar over it, a note added, and a shape drawn from the tool rail.">
-</picture>
-</p>
+<p align="center"><img src="docs/images/marks-light.gif" width="800" alt="Text selected and highlighted from the bar over it, a note added, and a shape drawn from the tool rail."></p>
 
 テキストを選択すると小さなバーが現れます。色を選んでハイライトや下線を引き、必要ならメモを添えられます。ツールのレールには付箋、テキスト、ペン、シェイプがあり、それぞれ色と太さを選べます。マークは標準の注釈として PDF に保存されるので、プレビューなどほかのアプリでも表示され、サイドバーには読む順に一覧されます。
 
 ## すべて Vim のキーで
 
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/keys-dark.gif">
-  <img src="docs/images/keys-light.gif" width="800" alt="Proof used from the keyboard, each key shown as it is pressed: j and d scroll, f puts a label on every link and typing one follows it, Ctrl-O comes back, and Cmd+P finds Dark Page by its name.">
-</picture>
-</p>
+<p align="center"><img src="docs/images/keys-light.gif" width="800" alt="Proof used from the keyboard, each key shown as it is pressed: j and d scroll, f puts a label on every link and typing one follows it, Ctrl-O comes back, and Cmd+P finds Dark Page by its name."></p>
 
 どのコマンドにもキーがあり、コマンドパレットなら名前でどれでも見つかります。`f` でどのリンクやボタンにもラベルが付き、文字を入力してクリックできます。標準で有効になっている Vim のキー操作は次のとおりです。
 

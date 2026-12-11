@@ -8,12 +8,7 @@
 
 <p align="center">English · <a href="README.ja.md">日本語</a> · <a href="README.zh-Hans.md">简体中文</a></p>
 
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/motion-dark.gif">
-  <img src="docs/images/motion-light.gif" width="800" alt="Proof in motion: a card grows out of a link and goes, the sidebar slides in, the tool rail's glass opens and the Shape tool's settings appear beside it, then all are put away.">
-</picture>
-</p>
+<p align="center"><img src="docs/images/motion-light.gif" width="800" alt="Proof in motion: a card grows out of a link and goes, the sidebar slides in, the tool rail's glass opens and the Shape tool's settings appear beside it, then all are put away."></p>
 
 Proof is a PDF reader for the people who write papers and read them. It shows each LaTeX build the moment it lands, links the page to your source in both directions, and shows the figure, equation or reference a sentence points to, right beside the sentence.
 
@@ -25,34 +20,19 @@ Proof is a PDF reader for the people who write papers and read them. It shows ea
 
 ## Next to your editor
 
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/sync-dark.gif">
-  <img src="docs/images/sync-light.gif" width="800" alt="Lines shown from the editor: Proof jumps to each and marks it, on this page and on the next.">
-</picture>
-</p>
+<p align="center"><img src="docs/images/sync-light.gif" width="800" alt="Lines shown from the editor: Proof jumps to each and marks it, on this page and on the next."></p>
 
 Proof reloads the PDF whenever LaTeX rewrites it, and keeps your place. SyncTeX works both ways: forward search ("show in PDF" in your editor) jumps to the line and marks it, and inverse search (Cmd+click on the page) takes your editor back to the source. With Neovim and vimtex it takes three lines of settings; VS Code with LaTeX Workshop, Cursor, Zed, MacVim, Emacs and Sublime Text take a few. All are in [docs/editors.md](docs/editors.md) and in Settings › LaTeX, ready to copy.
 
 ## What each build changed
 
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/diff-dark.gif">
-  <img src="docs/images/diff-light.gif" width="800" alt="A build rewrites the PDF and Proof reads it in place; Cmd+D shows the previous build above the new one, removed words in pink and new ones in green, and ]c steps through the changes.">
-</picture>
-</p>
+<p align="center"><img src="docs/images/diff-light.gif" width="800" alt="A build rewrites the PDF and Proof reads it in place; Cmd+D shows the previous build above the new one, removed words in pink and new ones in green, and ]c steps through the changes."></p>
 
 Press Cmd+D after a build and Proof shows the previous build above this one, removed words in pink and new ones in green. Text that only moved doesn't count as a change. Jump between changes with `]c` and `[c`. Older builds are kept, so you can compare against any of them.
 
 ## See what a reference points to
 
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/refs-dark.gif">
-  <img src="docs/images/refs-light.gif" width="800" alt="The pointer rests on a reference and a card shows what it points to, cut from its page; a theorem shows its statement; a click goes there, and Ctrl-o comes back to the sentence.">
-</picture>
-</p>
+<p align="center"><img src="docs/images/refs-light.gif" width="800" alt="The pointer rests on a reference and a card shows what it points to, cut from its page; a theorem shows its statement; a click goes there, and Ctrl-o comes back to the sentence."></p>
 
 Rest the pointer on a link and a card shows its target, cut to fit: a figure or a table with its caption, a theorem with its statement, an equation with its number, the opening of a section, a footnote, or the entry in the bibliography. Click to go there, and Ctrl-o brings you back to the sentence you left.
 
@@ -60,23 +40,13 @@ Papers without links work too. Many have none: AAAI papers, for example, use aut
 
 ## Highlights, notes and shapes
 
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/marks-dark.gif">
-  <img src="docs/images/marks-light.gif" width="800" alt="Text selected and highlighted from the bar over it, a note added, and a shape drawn from the tool rail.">
-</picture>
-</p>
+<p align="center"><img src="docs/images/marks-light.gif" width="800" alt="Text selected and highlighted from the bar over it, a note added, and a shape drawn from the tool rail."></p>
 
 Select text and a small bar appears: pick a colour to highlight or underline it, and add a note if you like. The tool rail has sticky notes, text, a pen and shapes, each in its own colour and width. Marks are saved in the PDF as standard annotations, so Preview and other apps show them too, and the sidebar lists them in reading order.
 
 ## Everything with Vim keys
 
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/keys-dark.gif">
-  <img src="docs/images/keys-light.gif" width="800" alt="Proof used from the keyboard, each key shown as it is pressed: j and d scroll, f puts a label on every link and typing one follows it, Ctrl-O comes back, and Cmd+P finds Dark Page by its name.">
-</picture>
-</p>
+<p align="center"><img src="docs/images/keys-light.gif" width="800" alt="Proof used from the keyboard, each key shown as it is pressed: j and d scroll, f puts a label on every link and typing one follows it, Ctrl-O comes back, and Cmd+P finds Dark Page by its name."></p>
 
 Every command has a key, and the command palette finds any of them by name. `f` puts a label on every link and button, so you can click it by typing. These are the Vim keys, on by default:
 

@@ -1,17 +1,13 @@
-/* ========================================================= The edge of a column whose width is dragged, the Capsule
-   Mac apps'. The gap beside the column is the handle: the column-resize pointer over it, a grab bar in its middle under
-   the pointer and while dragged; dragged, the column's width between `least` and `most`, what is beside it taking the
-   rest; double-clicked, the standard width again. ========================================================= */
 import SwiftUI
 
 struct ColumnEdge: View {
-  enum Side { case leading, trailing }   // the column's side the gap is on: Notes' list and Proof's column trailing, Papers' card leading
+  enum Side { case leading, trailing }   // the column's side the gap is on
   let side: Side
-  let width: CGFloat   // the column's width as shown
+  let width: CGFloat
   let least: CGFloat, most: CGFloat, standard: CGFloat
   let set: (CGFloat) -> Void
-  var ended: () -> Void = {}   // the drag let go
-  var reset: () -> Void = {}   // the standard width given back, after the double-click
+  var ended: () -> Void = {}
+  var reset: () -> Void = {}
   @State private var lit: Bool
   @State private var from: CGFloat?
 
@@ -19,7 +15,7 @@ struct ColumnEdge: View {
        set: @escaping (CGFloat) -> Void, ended: @escaping () -> Void = {}, reset: @escaping () -> Void = {}) {
     self.side = side; self.width = width; self.least = least; self.most = most; self.standard = standard
     self.set = set; self.ended = ended; self.reset = reset
-    _lit = State(initialValue: lit)   /* the grab bar shown from the start: for a look */
+    _lit = State(initialValue: lit)   /* shown from the start, for a capture */
   }
 
   var body: some View {

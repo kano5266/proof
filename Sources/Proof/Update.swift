@@ -1,20 +1,18 @@
 import AppKit
 import SwiftUI
 
-/// The public Proof's update check. GitHub's latest release is asked a few seconds after launch and then at most once a
-/// day, while Settings' "Check for updates automatically" is on (on, with no first-launch question). A newer one is a
-/// small tinted capsule in the open sidebar's top row (ColumnCard), never a window: Proof is often brought forward by
-/// an editor in the middle of a build, and an update is neither important nor urgent. Its card says the version and
-/// what changed; Download opens the release's page, Skip This Version hides that version until a newer one. Check for
-/// Updates… in the Proof menu asks at once and always answers.
+/// The public Proof's update check: GitHub's latest release, asked a few seconds after launch and then at most once a
+/// day while Settings' "Check for updates automatically" is on. A newer one is a small capsule in the open sidebar's
+/// top row, never a window: an editor brings Proof forward in the middle of a build.
 @MainActor final class Updates: ObservableObject {
     static let shared = Updates()
     struct Release: Equatable { let version: String; let notes: [String]; let page: URL }
     /// a newer release, not skipped: the capsule shows while it is set
     @Published var available: Release?
     @Published var cardShown = false
+    /// the capsule's place in the sidebar's row, in the frame's space ("proofFrame"), where UpdateDrop draws it
+    @Published var badgeFrame: CGRect = .zero
 
-    /// GitHub's latest release of Proof.
     private var feed: URL {
         return URL(string: "https://api.github.com/repos/kano5266/proof/releases/latest")!
     }
@@ -22,8 +20,7 @@ import SwiftUI
     private var timer: Timer?
     private let d = UserDefaults.standard
 
-    /// At launch: what the last check found (a relaunch within the day keeps showing it), the first check 5 seconds on,
-    /// then a look every hour that asks only once a day has passed.
+    /// The last check's find shown at once, since a relaunch within the day does not ask again.
     func start() {
         d.register(defaults: ["checkForUpdates": true])
         if let f = d.dictionary(forKey: "updateFound"), let v = f["version"] as? String, let p = (f["page"] as? String).flatMap(URL.init(string:)),
@@ -40,8 +37,8 @@ import SwiftUI
         Task { await check(byHand: false) }
     }
 
-    /// Asks GitHub. By hand (the menu), every outcome is said: the card for a newer release (a skipped one too), else
-    /// an alert. On its own, only a newer release not skipped is shown, and nothing is said of an error.
+    /// By hand (the menu), every outcome is said, a skipped release too; on its own, only a newer release not skipped,
+    /// and no error.
     func check(byHand: Bool) async {
         let release: Release?
         do { release = try await fetch() } catch {
@@ -59,21 +56,19 @@ import SwiftUI
         else if r.version != d.string(forKey: "skippedVersion") { set(r) }
     }
 
-    /// The capsule formed or taken away as Proof's own glass comes and goes (the back pill's, MarkBar.motion: formed
-    /// fast then settling, taken away eased out)
     fileprivate func set(_ r: Release?) {
         guard r != available else { return }
         withTransaction(Transaction(animation: MarkBar.motion(r != nil))) { available = r }
     }
 
-    /// The card, from the menu: the front window's sidebar opened first; with no window, an alert says the same.
+    /// The card hangs from the capsule in the sidebar's top row, so the sidebar opens first; with no window, an alert.
     private func show() {
         guard let r = available else { return }
         let app = NSApp.delegate as? App
         if let w = app?.front ?? app?.readers.values.first {   // the key window's, else any
             let opening = !w.sidebarShown
             if opening { w.toggleContents() }
-            DispatchQueue.main.asyncAfter(deadline: .now() + (opening ? 0.45 : 0)) { Updates.shared.cardShown = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + (opening ? 0.45 : 0)) { Updates.shared.setCard(true) }
         } else {
             let a = NSAlert()
             a.messageText = String(localized: "Proof \(r.version) is available")
@@ -84,11 +79,12 @@ import SwiftUI
         }
     }
 
-    func download() { if let r = available { NSWorkspace.shared.open(r.page) }; cardShown = false }
-    /// Skipped: the card closed first, then the capsule taken away once the popover has gone
+    func setCard(_ on: Bool) { withAnimation(GlassDrop.morph) { cardShown = on } }
+    func download() { if let r = available { NSWorkspace.shared.open(r.page) }; setCard(false) }
+    /// the capsule removed while the card morphs back into it goes at once, with no dissolve, so it waits for the morph
     func skip() {
         if let r = available { d.set(r.version, forKey: "skippedVersion") }
-        cardShown = false
+        setCard(false)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { Updates.shared.set(nil) }
     }
 
@@ -96,8 +92,7 @@ import SwiftUI
         let a = NSAlert(); a.messageText = title; a.informativeText = text; a.runModal()
     }
 
-    /// The latest release: its tag as the version (a leading v dropped), what changed (the body's list items, five at
-    /// most, else its first paragraph) and its page. No release published yet is no newer one.
+    /// No release published yet (GitHub's 404) is no newer one.
     private func fetch() async throws -> Release? {
         var q = URLRequest(url: feed, timeoutInterval: 20)
         q.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
@@ -121,7 +116,7 @@ import SwiftUI
         return first.isEmpty ? [] : [first.count > 240 ? String(first.prefix(240)) + "…" : first]
     }
 
-    /// Whether version a is newer than b, by their numbers in turn (0.10 after 0.9; a missing one is 0)
+    /// 0.10 is newer than 0.9; a missing number is 0
     static func newer(_ a: String, than b: String) -> Bool {
         let x = a.split(separator: ".").map { Int($0) ?? 0 }, y = b.split(separator: ".").map { Int($0) ?? 0 }
         for i in 0..<max(x.count, y.count) {
@@ -132,34 +127,85 @@ import SwiftUI
     }
 }
 
-/// The capsule in the open sidebar's top row, by the window's buttons and on their line: 18 high, an arrow and its
-/// words at 10 in the text's colour, on the app colour at 70 %. Opens the card.
+/// The capsule's place in the open sidebar's top row (ProofFrame.swift's ColumnCard), level with the window's buttons,
+/// not with the sidebar button, which sits lower: kept empty and measured, the capsule itself drawn by UpdateDrop over
+/// both cards, since the sidebar's card clips what it holds and the card the capsule grows into is wider than it.
 struct UpdateBadge: View {
-    static let strength = 0.7
+    let dy: CGFloat
     @ObservedObject private var updates = Updates.shared
-    @AppStorage("colour") private var colour = AppColour.blue.rawValue
+    @State private var place: CGRect = .zero
     var body: some View {
-        GlassEffectContainer(spacing: 0) {
-            if let r = updates.available {
-                // the full words where the row has the room, "Update" where it is narrower, none if even that would not fit
-                ViewThatFits(in: .horizontal) { capsule(short: false); capsule(short: true); Color.clear.frame(width: 0, height: 0) }
-                    .glassEffectTransition(.materialize)
-                    .help(String(localized: "Proof \(r.version) is available"))
-                    .popover(isPresented: $updates.cardShown, arrowEdge: .bottom) { UpdateCard(release: r) }
-            }
+        if updates.available != nil {
+            // the full words where the row has the room, "Update" where it is narrower, none if even that would not fit
+            ViewThatFits(in: .horizontal) { UpdateCapsule(short: false) {}; UpdateCapsule(short: true) {}; Color.clear.frame(width: 0, height: 0) }
+                .hidden()
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("proofFrame")) } action: { place = $0; report() }
+                .onChange(of: dy) { report() }
         }
     }
-    private func capsule(short: Bool) -> some View {
-        Button { updates.cardShown.toggle() } label: {
+    private func report() { updates.badgeFrame = place.offsetBy(dx: 0, dy: dy) }
+}
+
+/// The app colour at 70 %: between the chosen glass's 40 % and Proof's "on".
+struct UpdateCapsule: View {
+    static let strength = 0.7
+    let short: Bool
+    var drop: Namespace.ID? = nil
+    let action: () -> Void
+    @AppStorage("colour") private var colour = AppColour.blue.rawValue
+    var body: some View {
+        Button(action: action) {
             HStack(spacing: 3) {
                 Image(systemName: "arrow.down.circle.fill")
                 Text(short ? String(localized: "Update", comment: "the sidebar's capsule when a newer Proof is out, short for Update Available") : String(localized: "Update Available"))
             }
-            .font(.system(size: 10, weight: .semibold)).lineLimit(1)
+            .font(.caption.weight(.semibold)).lineLimit(1)
             .padding(.horizontal, 6).frame(height: 18)
-            .glassEffect(Glass.regular.tint((AppColour(rawValue: colour) ?? .blue).tone.opacity(Self.strength)).interactive(), in: Capsule())
+            .rimmedGlass(FrameGlass.regular.tint((AppColour(rawValue: colour) ?? .blue).tone.opacity(Self.strength)).interactive(), in: Capsule())
+            .glassID(drop)
         }
         .buttonStyle(.plain).fixedSize()
+    }
+}
+
+/// The capsule over both cards at its place in the sidebar's row, growing into the update card and back
+/// (GlassDrop.swift, GlassDrop); a click elsewhere or Esc closes it.
+struct UpdateDrop: View {
+    let shown: Bool
+    @ObservedObject private var updates = Updates.shared
+    @Namespace private var drop
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            GlassDropBackdrop(open: $updates.cardShown)
+            if shown, let r = updates.available {
+                let f = updates.badgeFrame
+                GlassDropContainer(open: updates.cardShown, spacing: 0) {
+                    ZStack(alignment: .topLeading) {
+                        if updates.cardShown {
+                            UpdateCard(release: r).floatingGlass(.plain)
+                                .glassID("update", in: drop)
+                                .glassDropCard(updates.cardShown)
+                                .blurDropGrows(from: .topLeading)
+                        } else {
+                            ViewThatFits(in: .horizontal) {
+                                UpdateCapsule(short: false, drop: drop) { GlassDrop.set($updates.cardShown, true) }
+                                UpdateCapsule(short: true, drop: drop) { GlassDrop.set($updates.cardShown, true) }
+                            }
+                            .frame(width: f.width, height: f.height)
+                            .glassTransition(.materialize)
+                            .help(String(localized: "Proof \(r.version) is available"))
+                        }
+                    }
+                    .fixedSize()
+                }
+                .offset(x: f.minX, y: f.minY)
+            }
+        }
+    }
+}
+private extension View {
+    @ViewBuilder func glassID(_ space: Namespace.ID?) -> some View {
+        if let space { glassID("update", in: space) } else { self }
     }
 }
 
@@ -187,16 +233,17 @@ struct LightsLine: NSViewRepresentable {
     }
 }
 
-/// The card: Proof's icon, the version and yours, what changed, Skip This Version and Download.
+/// A plain floating card: its words 18 in, its buttons 8 from the edges in a card's white (FloatingCard.swift)
 struct UpdateCard: View {
     let release: Updates.Release
     var body: some View {
+      VStack(alignment: .leading, spacing: 0) {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 11) {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 40, height: 40)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Proof \(release.version)").font(.system(size: 15, weight: .bold))
-                    Text("You have \(Updates.shared.mine).").font(.system(size: 12)).foregroundStyle(.secondary)
+                    Text("Proof \(release.version)").font(.title3.weight(.semibold))
+                    Text("You have \(Updates.shared.mine).").font(.callout).foregroundStyle(.secondary)
                 }
             }
             if !release.notes.isEmpty {
@@ -210,15 +257,17 @@ struct UpdateCard: View {
                         }
                     }
                 }
-                .font(.system(size: 12.5))
-            }
-            HStack(spacing: 8) {
-                Spacer()
-                CardButton(title: "Skip This Version", help: "Skip This Version") { Updates.shared.skip() }
-                CardButton(title: "Download", help: "Download", lit: true) { Updates.shared.download() }
+                .font(.body)
             }
         }
-        .padding(16).frame(width: 300)
-        .modifier(ProofGlassRoot())
+        HStack(spacing: Frame.buttonGap) {
+            Spacer()
+            CardButton(title: "Skip This Version", help: "Skip This Version") { Updates.shared.skip() }
+            CardButton(title: "Download", help: "Download", lit: true) { Updates.shared.download() }
+        }
+        .floatingButtons()
+      }
+      .frame(width: 300 - 2 * Frame.floatingTextInset)
+      .onCardGlass()
     }
 }

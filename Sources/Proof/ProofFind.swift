@@ -1,22 +1,16 @@
-// Find: Proof's search, as Capsule's editor finds, rebuilt over PDFKit's own search. The field grows out of the
-// header's search button (Sidebar.swift), which stays at its end and turns into its close, and stays: the words
-// searched as typed, any case, accent or width; how many matches and which this is; previous and next; close. Return
-// and ⇧Return go to the next and previous match, the keys staying in the field; Esc in the field hands the keys to the
-// page, the field kept, so n, N, j and k work; Esc on the page, or the close button, ends the search. The matches are
-// also listed in the column, a view of its own while a search is on (Results): by page, each with its line, the words
-// in bold; a click goes to that match.
+// Proof's search, as Capsule's editor finds, over PDFKit's own search. Esc in the field hands the keys to the page with
+// the field kept, so n, N, j and k work; Esc on the page or the close button ends the search.
 import AppKit
 import PDFKit
 import SwiftUI
 
 // ---------- the field ----------
 
-/// The header's search open: its field, the count, previous and next, close, on one glass, as the editor's find capsule.
 struct FindField: View {
     @ObservedObject var model: SidebarModel
-    @Environment(\.cardGlass) private var glass   // Proof's floating glass (Sidebar.swift, ProofGlass)
-    @Environment(\.chrome) private var chrome   // the header's size (Chrome.window)
-    /// The field's keys, the header's to give (PageSheets), as Capsule Slides' Ask holds its field's in the bar that stays.
+    @Environment(\.cardGlass) private var glass   // Proof's floating glass (ProofFrame.swift, TintedGlass)
+    @Environment(\.buttonSize) private var buttonSize   // the header's size (ButtonSize.window)
+    /// The field's keys, the header's to give (PageSheets).
     var focused: FocusState<Bool>.Binding
 
     var body: some View {
@@ -31,22 +25,22 @@ struct FindField: View {
                 .onExitCommand { model.leaveField() }
             if !model.query.isEmpty, model.foundCount > 0 || !model.seeking {
                 (model.foundCount == 0 ? Text("No Results") : Text("\(model.foundAt + 1) of \(model.foundCount)", comment: "Search: the match shown of all found"))
-                    .font(.system(size: 11)).monospacedDigit().foregroundStyle(.secondary).lineLimit(1).fixedSize()
+                    .font(.subheadline).monospacedDigit().foregroundStyle(.secondary).lineLimit(1).fixedSize()
                 FindPart(symbol: "chevron.up", help: "Previous (⇧Return, N)") { model.step(-1) }.disabled(model.foundCount == 0)
                 FindPart(symbol: "chevron.down", help: "Next (Return, n)") { model.step(1) }.disabled(model.foundCount == 0)
             }
         }
         .padding(.leading, 10).padding(.trailing, 2)
-        .frame(width: 300 - chrome.size, height: chrome.size)   // with the button at its end, 300 in all
+        .frame(width: 300 - buttonSize.size, height: buttonSize.size)   // with the button at its end, 300 in all
         .contentShape(Capsule())
         .onTapGesture { focused.wrappedValue = true }
-        /* the button's glass, joined to it (Sidebar.swift): one glass, interactive as the button's, since joined glass
-           is one kind */
-        .glassEffect((glass ?? .regular).interactive(), in: Capsule())
+        /* the button's glass, joined to it (ProofFrame.swift): interactive as the button's, since joined glass is one
+           kind. Tinted interactive glass morphs growing beside a button that stays, not taking a button's place */
+        .appGlass(in: Capsule(), interactive: true)
     }
 }
 
-/// A small round part of the field, its own hover and press as the selection bar's parts (BarFill).
+/// Hover and press as the selection bar's parts (BarFill).
 struct FindPart: View {
     let symbol: String, help: LocalizedStringResource
     let action: () -> Void
@@ -65,11 +59,8 @@ struct FindPart: View {
 
 // ---------- the results, in the column ----------
 
-/// A search's matches as the column lists them: by page, each with its line.
 enum ResultRow { case page(Int), match(Int, NSAttributedString) }
 
-/// The matches of the search, a view of the column of its own: each page's matches under it, each with its line of
-/// text, the words found in bold; a click or Return goes to that match, and the match gone to is chosen here.
 final class ResultList: NSTableView, NSTableViewDataSource, NSTableViewDelegate {
     private(set) var rows: [ResultRow] = []
     var onPick: ((Int) -> Void)?
@@ -83,15 +74,13 @@ final class ResultList: NSTableView, NSTableViewDataSource, NSTableViewDelegate 
         addTableColumn(column)
         headerView = nil
         style = .sourceList
-        // on the column's glass, as Contents and Pages: page headers that float drew a ground of their own under the
-        // list
+        // on the column's glass, as Contents and Pages: group rows that float draw a ground of their own under the list
         floatsGroupRows = false; backgroundColor = .clear
         selectionHighlightStyle = .none   // the match gone to on the frame's glass (GlassRowView)
         usesAutomaticRowHeights = true
         dataSource = self; delegate = self
         target = self; action = #selector(clicked)
     }
-    /// The matches listed again: each with its whole line, as PDFKit reads it, the words found in bold.
     func reload(_ matches: [PDFSelection], in doc: PDFDocument?) {
         rows = []
         var page = -1
@@ -104,8 +93,8 @@ final class ResultList: NSTableView, NSTableViewDataSource, NSTableViewDelegate 
     }
     private static func line(of m: PDFSelection, on p: PDFPage) -> NSAttributedString {
         let words = m.string ?? ""
-        // a selection of its own, the match added to it, stretched to its line: a copy of the match shares it, and
-        // stretching the copy stretched the match on the page
+        // a selection of its own, the match added to it: a copy of the match shares it, and stretching the copy
+        // stretches the match on the page
         guard let doc = p.document else { return NSAttributedString(string: words) }
         let whole = PDFSelection(document: doc); whole.add(m)
         whole.extendForLineBoundaries()
@@ -163,8 +152,8 @@ final class ResultList: NSTableView, NSTableViewDataSource, NSTableViewDelegate 
     }
 }
 
-/// A match's row: its line, two lines at most, the words found in bold. A label of its own, not the cell's text field,
-/// which a source list's rows restyle whole (the chosen row's all bold, the others' bold lost).
+/// A label of its own, not the cell's text field, which a source list's rows restyle whole (the chosen row's all bold,
+/// the others' bold lost).
 final class ResultCell: NSTableCellView {
     private let line = NSTextField(wrappingLabelWithString: "")
     init() {

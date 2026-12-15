@@ -17,6 +17,7 @@ Proof is a PDF reader for the people who write papers and read them. It shows ea
 - Vim keys, a command palette, and `f` to click any link by typing.
 - SyncTeX both ways, a reload on every build, and a diff of what each build changed.
 - Previews of figures, equations and references, and marks saved in the PDF itself.
+- Chat about the PDF with the coding agent you already use, such as Claude Code or Codex.
 
 ## Next to your editor
 
@@ -43,6 +44,10 @@ Papers without links work too. Many have none: AAAI papers, for example, use aut
 <p align="center"><img src="docs/images/marks-light.gif" width="800" alt="Text selected and highlighted from the bar over it, a note added, and a shape drawn from the tool rail."></p>
 
 Select text and a small bar appears: pick a colour to highlight or underline it, and add a note if you like. The tool rail has sticky notes, text, a pen and shapes, each in its own colour and width. Marks are saved in the PDF as standard annotations, so Preview and other apps show them too, and the sidebar lists them in reading order.
+
+## Ask about a PDF
+
+Select words and press Ask by the bar over them, or open Chat with Option+Cmd+5, and ask the coding agent you already use and pay for, such as Claude Code or Codex, signed in with its own account. The words you selected go with your question, and Option with a drag marks an area of the page to ask about. Replies cite pages, sections and equations, and a click on one takes you there. What you ask, and the PDF, go to that agent's provider. Chat is off until you turn it on in Settings › Chat.
 
 ## Everything with Vim keys
 
@@ -77,12 +82,12 @@ Pick one of seven pastel colours in Settings, and the window, the glass and the 
 
 ## Install
 
-Download `Proof.zip` from the [latest release](../../releases/latest), unzip it, and drag Proof to Applications. Proof needs macOS 26 or later on an Apple silicon Mac, and speaks English, Japanese and Simplified Chinese.
+Download `Proof.dmg` from the [latest release](../../releases/latest), open it, and drag Proof to Applications. Proof needs macOS 15 or later on an Apple silicon Mac, and speaks English, Japanese and Simplified Chinese.
 
 Or install it with [Homebrew](https://brew.sh):
 
 ```sh
-brew install --cask kano5266/proof/proof
+brew install --cask kano5266/tap/proof
 ```
 
 Once a day, Proof checks GitHub for a new release and, if there is one, says so in the sidebar. It sends nothing else. You can turn this off in Settings › General.
@@ -97,7 +102,7 @@ Working in the terminal? [proof-term](https://github.com/kano5266/proof-term) is
 
 ## Building from source
 
-Proof builds with `swiftc` and `clang` from Apple's Command Line Tools (`xcode-select --install`), with no Xcode project; `clang` compiles TeX Live's SyncTeX parser in `Sources/SyncTeX`. The Japanese and Chinese translations need `xcstringstool` from the full Xcode; without it, you get an English-only build.
+Proof builds with `swiftc` and `clang` from Apple's Command Line Tools (`xcode-select --install`), with no Xcode project; `clang` compiles TeX Live's SyncTeX parser, in `Sources/ProofCore`. That folder is Proof's core, a Swift package: what Proof reads from a PDF, with no window. `swift test` there runs its tests, which need `pdflatex`. The Japanese and Chinese translations need `xcstringstool` from the full Xcode; without it, you get an English-only build.
 
 ```sh
 ./build.sh            # .build/Proof.app

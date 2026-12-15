@@ -1,35 +1,23 @@
-// CiteFinder: the bibliography entry a citation link points at, found from the PDF's own links and its printed lines. A
-// citation in a hyperref build is a link to an anchor at its \bibitem; every anchor on that page comes from the
-// document's links, and the entry is the run of printed lines from its anchor until the next entry begins. PDFKit only:
-// no view, so the survey that measured it on the Papers library runs this same file. The rules, each from a paper that
-// broke the one before:
-// - lines are built from the characters' own boxes (PDFKit's line pieces came out of order in an ACM paper, and split a
-// justified line at a wide space);
-// - a column's edges come from its anchors: it ends where the next column's anchors begin;
-// - the entry's first line is the leftmost line just under its anchor (ACM's labels are right-aligned, APA's anchors
-// stand 5 points above their entry);
-// - it ends at the next entry's first line (found the same way), at a gap wider than the column's line pitch (a heading,
-// the space before an uncited entry), or, when it hangs (its second line indented), at a line back at its first line's
-// edge; NeurIPS's and ICML's entries do not hang, so that rule waits for an indent;
-// - an entry that runs off a column's foot goes on just above the next column's first entry (this page's next column, or
-// the next page's first), the run of lines kept at its pitch and indent (a table or a running head above ends it).
+// the bibliography entry a citation link points at: hyperref links a citation to an anchor at its \bibitem. Lines are
+// built from the characters' boxes, as PDFKit's line pieces come out of order in ACM papers and split a justified line
+// at a wide space. ACM's labels are right-aligned, APA's anchors stand 5 points above their entry, and NeurIPS's and
+// ICML's entries do not hang. PDFKit only: a command-line survey runs this same file.
 import PDFKit
 
-enum CiteFinder {
-    /// One printed line: its box on the page and its text.
+public enum CiteFinder {
     struct Line { var rect: CGRect; var text: String }
-    /// An entry: its pieces in reading order (one, or two when it runs on into the next column), each a page and the
-    /// rectangle to show, padded; its text, for the trial; and a point to dot, in the first piece's page (LinkFinder's
-    /// window marks its target).
-    struct Entry { var pieces: [(page: PDFPage, rect: CGRect)]; var text: String; var mark: CGPoint? = nil }
+    /// `text` for the trial; `mark` a point to dot on the first piece's page.
+    public struct Entry {
+        public var pieces: [(page: PDFPage, rect: CGRect)]; public var text: String; public var mark: CGPoint? = nil
+        public init(pieces: [(page: PDFPage, rect: CGRect)], text: String, mark: CGPoint? = nil) { self.pieces = pieces; self.text = text; self.mark = mark }
+    }
 
-    /// Every link's destination point in a document, by page: the anchors. Built once a document.
-    final class Anchors {
+    public final class Anchors {
         private var byPage: [ObjectIdentifier: [CGPoint]] = [:]
-        /// Every link to an anchor, by the anchor, with the page it stands on: a citation's names, set apart from its
-        /// year (natbib's \citet: "Liu et al. (2018)"), are a citation when any link to the same anchor is.
+        /// natbib's \citet links the names apart from the year ("Liu et al. (2018)"): either is a citation when any
+        /// link to the same anchor is.
         private var toAnchor: [String: [(PDFAnnotation, PDFPage)]] = [:]
-        init(_ doc: PDFDocument) {
+        public init(_ doc: PDFDocument) {
             for i in 0..<doc.pageCount {
                 guard let page = doc.page(at: i) else { continue }
                 for a in page.annotations where a.type == "Link" {
@@ -41,7 +29,6 @@ enum CiteFinder {
         }
         func on(_ page: PDFPage) -> [CGPoint] { byPage[ObjectIdentifier(page)] ?? [] }
         private static func key(_ d: PDFDestination) -> String { "\(ObjectIdentifier(d.page!).hashValue) \(d.point.x) \(d.point.y)" }
-        /// A citation by its own text, or by any other link to its anchor.
         func isCitation(_ a: PDFAnnotation, on page: PDFPage) -> Bool {
             if CiteFinder.isCitation(a, on: page) { return true }
             guard let d = CiteFinder.destination(a) else { return false }
@@ -49,8 +36,8 @@ enum CiteFinder {
         }
     }
 
-    /// A link's destination inside the document with a point on its page (a link to a whole page has none: nothing to cut).
-    static func destination(_ a: PDFAnnotation) -> PDFDestination? {
+    /// Nil for a link to a whole page: no point, nothing to cut.
+    public static func destination(_ a: PDFAnnotation) -> PDFDestination? {
         guard let d = a.destination ?? (a.action as? PDFActionGoTo)?.destination, d.page != nil,
               d.point.y < 100_000, d.point.x < 100_000 else { return nil }   // kPDFDestinationUnspecifiedValue is FLT_MAX
         return d
@@ -58,12 +45,11 @@ enum CiteFinder {
 
     /// A page's characters with their boxes, each from a one-character selection (4 ms a page): PDFKit's
     /// characterBounds(at:) counts characters otherwise than the page's string, its boxes drifting a line and more down
-    /// a page. The boxes are the line's height; their median height is the page's line. Spaces are kept for the text,
-    /// left out of the geometry. Cached a page.
-    final class PageText {
-        let chars: [(rect: CGRect, c: Character)]
+    /// a page. The boxes are the line's height; their median height is the page's line.
+    public final class PageText {
+        public let chars: [(rect: CGRect, c: Character)]
         let height: CGFloat
-        init(_ page: PDFPage) {
+        public init(_ page: PDFPage) {
             let s = (page.string ?? "") as NSString
             var out: [(CGRect, Character)] = []
             out.reserveCapacity(s.length)
@@ -78,10 +64,8 @@ enum CiteFinder {
         }
     }
 
-    /// The printed lines inside a rectangle, top to bottom: the characters whose middles lie in it, joined into a line
-    /// when their middles stand within 0.45 of a line's height of the line's first (the boxes are the line's own
-    /// height, so a superscript's stays in its line), and a line's run that stands apart at its left, short of
-    /// `keepFrom` (the end of a line of the column beside), left out.
+    /// Characters join a line within 0.45 of a line's height: PDFKit's boxes are the line's own height, so a
+    /// superscript stays in its line. `keepFrom`: the end of a line of the column beside.
     static func lines(_ text: PageText, in rect: CGRect, keepFrom: CGFloat, keepLabels: Bool = false) -> [Line] {
         let h = text.height
         let inside = text.chars.filter { rect.contains(CGPoint(x: $0.rect.midX, y: $0.rect.midY)) }.sorted { $0.rect.midY > $1.rect.midY }
@@ -94,14 +78,12 @@ enum CiteFinder {
         var out: [Line] = []
         for g in groups {
             let row = g.sorted { $0.rect.minX < $1.rect.minX }
-            // runs split at a gap wider than most of a line's height; a short run ending before `keepFrom` belongs to
-            // the column beside (a hyphen at its line's end)
+            // a short run ending before `keepFrom` is the column beside's (a hyphen at its line's end)
             var runs: [[(rect: CGRect, c: Character)]] = [[row[0]]]
             for ch in row.dropFirst() {
                 if ch.rect.minX - runs[runs.count - 1].last!.rect.maxX > 0.8 * h { runs.append([ch]) } else { runs[runs.count - 1].append(ch) }
             }
-            // (with `keepLabels`, a run holding a letter or a digit stays: a heading's number set apart from its title,
-            // "2 Framework", "B Proofs")
+            // with `keepLabels`, a heading's number set apart from its title stays ("2 Framework")
             let kept = runs.filter { run in !(run.last!.rect.maxX < keepFrom && run.count <= 3 && !(keepLabels && run.contains { $0.c.isLetter || $0.c.isNumber })) }.flatMap { $0 }
             guard !kept.isEmpty else { continue }
             var r = CGRect.null, s = ""
@@ -114,8 +96,8 @@ enum CiteFinder {
         return out
     }
 
-    /// A column of a page: its printed lines, and its line pitch (the lower quartile of the gaps between its lines, so
-    /// that the space between entries and before headings does not count).
+    /// `pitch`: the lower quartile of the gaps between lines, so the space between entries and before headings does not
+    /// count.
     struct Column {
         let lines: [Line]
         let pitch: CGFloat
@@ -126,15 +108,12 @@ enum CiteFinder {
             let gaps = zip(lines, lines.dropFirst()).map { $0.rect.midY - $1.rect.midY }.filter { $0 > 2 }.sorted()
             pitch = gaps.isEmpty ? 12 : gaps[gaps.count / 4]
         }
-        /// The first line of the entry whose anchor stands at `y`: the leftmost line within two pitches under it, the
-        /// one nearest the anchor among equals.
         func first(under y: CGFloat) -> Int? {
             let near = lines.indices.filter { lines[$0].rect.maxY <= y + 3 && lines[$0].rect.maxY >= y - 2 * pitch }
             guard let minX = near.map({ lines[$0].rect.minX }).min() else { return nil }
             return near.filter { lines[$0].rect.minX <= minX + 2 }.min { abs(lines[$0].rect.maxY - y) < abs(lines[$1].rect.maxY - y) }
         }
-        /// The entry's lines from `i`, until `floor` (the next entry's first line), a gap wider than the pitch, or,
-        /// when it hangs, a line back at its first line's edge. `ranOut` when the column ended first.
+        /// `ranOut`: the column ended first.
         func take(from i: Int, until floor: CGFloat) -> (lines: [Line], ranOut: Bool) {
             var out = [lines[i]], hang: CGFloat?
             var j = i + 1
@@ -149,14 +128,10 @@ enum CiteFinder {
         }
     }
 
-    /// Whether a link is a citation: its text holds a year (author and year), or it is a number in brackets ([12]) or
-    /// set smaller than the text beside it (a superscript: PDFKit keeps the sizes, though it names every font
-    /// Helvetica). A section's, a figure's or an equation's number is none of these, nor a footnote's mark (it links to
-    /// its own page).
-    static func isCitation(_ a: PDFAnnotation, on page: PDFPage) -> Bool {
+    /// A superscript is told by its size: PDFKit keeps the sizes, though it names every font Helvetica.
+    public static func isCitation(_ a: PDFAnnotation, on page: PDFPage) -> Bool {
         if isCitationAlone(a, on: page) { return true }
-        // natbib's author and year are two links to one anchor ("Wachter et al." and "2017", the year at times on the
-        // next line): the names are a citation when the year next to them in the page's links is
+        // natbib's author and year are two links to one anchor, the year at times on the next line
         guard let d = destination(a) else { return false }
         let links = page.annotations.filter { $0.type == "Link" }
         guard let i = links.firstIndex(where: { $0 === a }) else { return false }
@@ -183,9 +158,8 @@ enum CiteFinder {
         return own > 0 && own < 0.8 * beside
     }
 
-    /// The entry a citation link points at, or nil when the link is not a citation or no entry is found there; `force`
-    /// for a link LinkFinder found landing on a bibliography's entry, which the citation test did not know.
-    static func entry(for a: PDFAnnotation, on linkPage: PDFPage, in doc: PDFDocument, anchors: Anchors, force: Bool = false, text: (PDFPage) -> PageText) -> Entry? {
+    /// `force`: a link LinkFinder found landing on a bibliography's entry, which the citation test did not know.
+    public static func entry(for a: PDFAnnotation, on linkPage: PDFPage, in doc: PDFDocument, anchors: Anchors, force: Bool = false, text: (PDFPage) -> PageText) -> Entry? {
         guard let d = destination(a), let page = d.page, force || anchors.isCitation(a, on: linkPage) else { return nil }
         let x = d.point.x, y = d.point.y
         let here = anchors.on(page)
@@ -198,8 +172,7 @@ enum CiteFinder {
         let (taken, ranOut) = c.take(from: i, until: stop)
         var pieces = [(page: page, rect: pad(taken, c.pitch))]
         var words = taken.map(\.text)
-        // run off the column's foot: the rest just above the next column's first entry, kept while it keeps the pitch
-        // and the hanging indent (or, with none, the first line's edge)
+        // run off the column's foot: the rest just above the next column's first entry, at its pitch and indent
         if ranOut {
             var np = page, nx = here.map(\.x).filter { $0 > x + 100 }.min()
             if nx == nil, doc.index(for: page) + 1 < doc.pageCount, let p = doc.page(at: doc.index(for: page) + 1) { np = p; nx = anchors.on(p).map(\.x).min() }
@@ -229,17 +202,15 @@ enum CiteFinder {
         return Entry(pieces: pieces, text: words.joined(separator: " "))
     }
 
-    /// The lines' box, 6 wider each side. A line's box is its selection's, taller than the pitch where lines are set
-    /// close (Nature's references): half the overlap is taken off top and bottom, or the lines before and after show
-    /// their edges.
+    /// A line's box is its selection's, taller than the pitch where lines are set close (Nature's references): half the
+    /// overlap comes off top and bottom.
     private static func pad(_ ls: [Line], _ pitch: CGFloat) -> CGRect {
         let heights = ls.map(\.rect.height).sorted()
         let overlap = max(0, heights[heights.count / 2] - pitch)
         return ls.reduce(CGRect.null) { $0.union($1.rect) }.insetBy(dx: -6, dy: overlap / 2)
     }
-    /// Where the column whose anchors stand at `x` ends: 2 short of where the next column's entries begin (their first
-    /// lines' left edge, beside its anchors: an anchor may stand on its entry's label, as Nature's, or well left of its
-    /// text, as natbib's), or 30 short of the page's edge when there is no next column.
+    /// 2 short of where the next column's entries begin, read from their text: an anchor may stand on its entry's label
+    /// (Nature's) or well left of it (natbib's).
     private static func rightEdge(of x: CGFloat, _ anchors: [CGPoint], _ text: PageText, _ box: CGRect) -> CGFloat {
         guard let nx = anchors.map(\.x).filter({ $0 > x + 100 }).min() else { return box.maxX - 30 }
         let starts = anchors.filter { abs($0.x - nx) < 20 }.compactMap { a in

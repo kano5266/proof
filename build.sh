@@ -2,32 +2,33 @@
 # Proof's build: the app from this folder's sources with swiftc (the Command Line Tools), no Xcode project.
 #   ./build.sh            .build/Proof.app, signed ad hoc (yours to run on this Mac)
 #   ./build.sh install    the same, copied into /Applications
-#   ./build.sh release    signed with a Developer ID and the hardened runtime, notarized and stapled, zipped as
-#                         .build/Proof.zip (the name the README and the Homebrew cask download); its SHA-256 printed for
-#                         the cask. The Developer ID is this Mac's "Developer ID Application" certificate unless PROOF_SIGN
-#                         names one; the notary profile is "proof" unless PROOF_NOTARY_PROFILE names another, stored once
-#                         with `xcrun notarytool store-credentials proof`. PROOF_SKIP_NOTARY=1 stops after the signing (a
-#                         try of it; that zip is not for anyone else, Gatekeeper refuses it)
+#   ./build.sh release    signed with a Developer ID and the hardened runtime, notarized and stapled, put in a disk
+#                         image beside a link to /Applications as .build/Proof.dmg (the name the README and the Homebrew
+#                         cask download), the image signed, notarized and stapled too; its SHA-256 printed for the cask.
+#                         The Developer ID is this Mac's "Developer ID Application" certificate unless PROOF_SIGN names
+#                         one; the notary profile is "proof" unless PROOF_NOTARY_PROFILE names another, stored once with
+#                         `xcrun notarytool store-credentials proof`. PROOF_SKIP_NOTARY=1 makes the image without
+#                         notarizing (a try of it; that image is not for anyone else, Gatekeeper refuses it)
 # The languages need xcstringstool and the icon actool (both the full Xcode's); without them Proof is built in English
-# alone and with the system's plain icon, and a release refuses to be built. SyncTeX is read by TeX
-# Live's own parser, built in from Sources/SyncTeX, so no TeX command is needed to run Proof.
+# alone and with the system's plain icon, and a release refuses to be built. Proof's core, what it reads from a PDF with
+# no window, is the Swift package Sources/ProofCore (`swift test` there runs its tests, with pdflatex); SyncTeX is read by
+# TeX Live's own parser, built in there, so no TeX command is needed to run Proof.
 set -e
 cd "$(dirname "$0")"
 command -v swiftc >/dev/null || { echo "swiftc is missing: xcode-select --install" >&2; exit 1; }
 VERSION=$(cat VERSION); BUILD=$(git rev-list --count HEAD 2>/dev/null || echo 1)
 APP=.build/Proof.app; ID=io.github.kano5266.proof; OPT=-O
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/en.lproj"
-# SyncTeX's parser, TeX Live's own C (Sources/SyncTeX, its origin and licence in its README), compiled beside the Swift
-SYNCTEX=$(mktemp -d)
-for c in Sources/SyncTeX/synctex_parser.c Sources/SyncTeX/synctex_parser_utils.c; do
-  clang -c -O2 -w -arch arm64 -mmacosx-version-min=26.0 -ISources/SyncTeX -o "$SYNCTEX/$(basename "$c" .c).o" "$c"
-done
-swiftc $OPT -parse-as-library -target arm64-apple-macosx26.0 -o "$APP/Contents/MacOS/Proof" Sources/Proof/*.swift Sources/Frame/*.swift \
-  -import-objc-header Sources/SyncTeX/bridge.h "$SYNCTEX"/*.o -lz
-rm -rf "$SYNCTEX"
+# the core, built once into .build/proof-core with TeX Live's SyncTeX parser (Sources/ProofCore/Sources/SyncTeXParser,
+# its origin and licence in its README)
+sh Sources/ProofCore/build.sh .build/proof-core
+swiftc $OPT -parse-as-library -target arm64-apple-macosx15.0 -o "$APP/Contents/MacOS/Proof" Sources/Proof/*.swift Sources/Frame/*.swift \
+  -I .build/proof-core -I Sources/ProofCore/Sources/SyncTeXParser/include -L .build/proof-core -lProofCore -lz
+# capsule-agents, the Chat's service, run by the app as its child (Sources/Agents)
+swiftc -O -target arm64-apple-macosx15.0 -o "$APP/Contents/MacOS/capsule-agents" Sources/Agents/*.swift Sources/Frame/AgentsSocket.swift
 # the icon, an Icon Composer document compiled into the bundle's asset catalogue, so macOS shows it at its own size
 if xcrun --find actool >/dev/null 2>&1; then
-  xcrun actool "$PWD/Resources/Proof.icon" --compile "$PWD/$APP/Contents/Resources" --platform macosx --minimum-deployment-target 26.0 \
+  xcrun actool "$PWD/Resources/Proof.icon" --compile "$PWD/$APP/Contents/Resources" --platform macosx --minimum-deployment-target 15.0 \
     --app-icon Proof --output-partial-info-plist "$(mktemp -d)/icon.plist" >/dev/null
 else
   [ "$1" = release ] && { echo "actool is missing (the full Xcode's): a release needs Proof's icon" >&2; exit 1; }
@@ -54,7 +55,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>$BUILD</string>
-  <key>LSMinimumSystemVersion</key><string>26.0</string>
+  <key>LSMinimumSystemVersion</key><string>15.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>CFBundleDocumentTypes</key><array><dict>
     <key>CFBundleTypeName</key><string>PDF</string>
@@ -68,24 +69,41 @@ if [ "$1" = release ]; then
   SIGN=${PROOF_SIGN:-$(security find-identity -v -p codesigning | awk -F'"' '/Developer ID Application/ {print $2; exit}')}
   PROFILE=${PROOF_NOTARY_PROFILE:-proof}
   [ -n "$SIGN" ] || { echo "release needs a Developer ID Application certificate in the keychain, or PROOF_SIGN" >&2; exit 1; }
+  codesign --force --options runtime --timestamp --sign "$SIGN" "$APP/Contents/MacOS/capsule-agents"
   codesign --force --options runtime --timestamp --sign "$SIGN" "$APP"
   codesign --verify --strict --deep "$APP"
-  ZIP=.build/Proof.zip; rm -f "$ZIP"
-  ditto -c -k --keepParent "$APP" "$ZIP"
-  [ "$PROOF_SKIP_NOTARY" = 1 ] && { echo "signed $APP with $SIGN, zipped $ZIP: not notarized, not for release"; exit 0; }
-  # notarized: the submission must come back Accepted (notarytool's --wait ends well whatever Apple says), else its log
-  NOTE=$(xcrun notarytool submit "$ZIP" --keychain-profile "$PROFILE" --wait 2>&1) || { echo "$NOTE" >&2; exit 1; }
-  echo "$NOTE"
-  if ! echo "$NOTE" | grep -q "status: Accepted"; then
-    SUB=$(echo "$NOTE" | awk '$1 == "id:" {print $2; exit}')
-    [ -n "$SUB" ] && xcrun notarytool log "$SUB" --keychain-profile "$PROFILE" >&2
-    echo "notarization was not accepted" >&2; exit 1
+  # notarized: a submission must come back Accepted (notarytool's --wait ends well whatever Apple says), else its log
+  notarize() {
+    NOTE=$(xcrun notarytool submit "$1" --keychain-profile "$PROFILE" --wait 2>&1) || { echo "$NOTE" >&2; exit 1; }
+    echo "$NOTE"
+    if ! echo "$NOTE" | grep -q "status: Accepted"; then
+      SUB=$(echo "$NOTE" | awk '$1 == "id:" {print $2; exit}')
+      [ -n "$SUB" ] && xcrun notarytool log "$SUB" --keychain-profile "$PROFILE" >&2
+      echo "notarization of $1 was not accepted" >&2; exit 1
+    fi
+  }
+  # the app is notarized and stapled before it goes in the image, so that the copy dragged out carries its own ticket
+  if [ "$PROOF_SKIP_NOTARY" != 1 ]; then
+    ZIP=.build/Proof.zip; rm -f "$ZIP"; ditto -c -k --keepParent "$APP" "$ZIP"
+    notarize "$ZIP"; rm -f "$ZIP"
+    xcrun stapler staple "$APP"; xcrun stapler validate "$APP"
+    spctl --assess --type execute --verbose "$APP"   # Gatekeeper's own word on it, as a download will meet it
   fi
-  xcrun stapler staple "$APP"; xcrun stapler validate "$APP"
-  spctl --assess --type execute --verbose "$APP"   # Gatekeeper's own word on it, as a download will meet it
-  rm -f "$ZIP"; ditto -c -k --keepParent "$APP" "$ZIP"
-  echo "built and notarized $ZIP, Proof $VERSION ($BUILD)"
-  echo "sha256 $(shasum -a 256 "$ZIP" | awk '{print $1}')"
+  # made writable and filled, then compressed: an image made from a folder leaves out its .DS_Store, the window's layout
+  DMG=.build/Proof.dmg; RW=.build/Proof-rw.dmg; MNT=$(mktemp -d); rm -f "$DMG" "$RW"
+  diskutil image create blank --format UDRW --fs APFS --volumeName Proof --size "$(( $(du -sm "$APP" | cut -f1) + 20 ))m" "$RW" >/dev/null
+  diskutil image attach --mountOptions nobrowse --mountPoint "$MNT" "$RW" >/dev/null
+  ditto "$APP" "$MNT/Proof.app"; ln -s /Applications "$MNT/Applications"
+  cp dmg.DS_Store "$MNT/.DS_Store"   # written by dmg-layout.py, in Capsule
+  diskutil eject "$MNT" >/dev/null; rmdir "$MNT"
+  diskutil image create from --format ULFO "$RW" "$DMG" >/dev/null 2>&1; rm -f "$RW"
+  codesign --force --timestamp --sign "$SIGN" "$DMG"
+  [ "$PROOF_SKIP_NOTARY" = 1 ] && { echo "signed $APP and $DMG with $SIGN: not notarized, not for release"; exit 0; }
+  notarize "$DMG"
+  xcrun stapler staple "$DMG"; xcrun stapler validate "$DMG"
+  spctl --assess --type open --context context:primary-signature --verbose "$DMG"
+  echo "built and notarized $DMG, Proof $VERSION ($BUILD)"
+  echo "sha256 $(shasum -a 256 "$DMG" | awk '{print $1}')"
   exit 0
 fi
 codesign --force --sign - "$APP"

@@ -1,22 +1,17 @@
-// AnnotationScale: annotations drawn at the screen's resolution. macOS 27's PDFKit draws the page's text in tiles at
-// the zoom times the screen's scale, but each annotation (a note, a text, a drawing, an area, a mark, a LaTeX link's
-// box) in a layer of its own, a PDFPageLayerAnnotationEffect, left at contentsScale 1: one pixel a page point,
-// magnified on screen, so every annotation came out in big pixels. Not Proof's: a bare PDFView shows it, the file's
-// appearances are vector, and the page drawn by Core Graphics is sharp; DEVONthink's users met it with macOS 27
-// (discourse.devontechnologies.com/t/87665), skim-dark worked round it (github.com/esimioni/skim-dark). PDFKit already
-// knows the scale: it keeps it on each annotation (its private scaleFactor, 2.9 fitted and 6.0 at 300% on a Retina
-// screen) and draws the layer again itself after every zoom. Only the step from one to the other is missing, so the fix
-// is that step: as the layer draws, it takes its annotation's scale. Nothing follows the zoom or the scroll. Capped at
-// 8 million pixels a layer (an area round a whole page at the largest zoom would want gigabytes): past it, softer. When
-// Apple mends it the layer already has its scale and this does nothing; with no such class or key, nothing either.
+// macOS 27's PDFKit draws the page's text in tiles at the zoom times the screen's scale, but each annotation in a layer
+// of its own, a PDFPageLayerAnnotationEffect, left at contentsScale 1: one pixel a page point, magnified on screen. A
+// bare PDFView shows it (discourse.devontechnologies.com/t/87665). PDFKit keeps the scale on each annotation (its
+// private scaleFactor, 2.9 fitted and 6.0 at 300% on a Retina screen) and draws the layer again itself after every
+// zoom: as the layer draws, it takes its annotation's scale. When Apple mends it this does nothing; with no such class
+// or key, nothing. The Mac's alone: the App Store refuses private API, and Proof for iPad draws its annotations itself
+// (ios/Proof/SharpPages.swift).
 import AppKit
 import PDFKit
 import ObjectiveC
 
 enum AnnotationScale {
-    private static let most: CGFloat = 8 * 1024 * 1024   // pixels a layer
+    private static let most: CGFloat = 8 * 1024 * 1024   // pixels a layer: an area round a whole page at the largest zoom would want gigabytes
 
-    /// Once a process: the layer class's display given a first step, then CALayer's own display.
     static let install: Void = {
         guard let effect = NSClassFromString("PDFPageLayerAnnotationEffect"), effect.isSubclass(of: CALayer.self),
               let base = class_getInstanceMethod(CALayer.self, #selector(CALayer.display)) else { return }
@@ -40,12 +35,10 @@ enum AnnotationScale {
     }
 }
 
-/// PDFKit's comment badge kept hidden. macOS 27's PDFKit lays a small bubble over the page at the top right of a
-/// highlight or an underline that has a note, once the file is read (a note made in the session has none until it is
-/// opened again), as Preview shows it: a second way into the same note, over Proof's own sign and the mark's popover.
-/// It is not drawn into the page but is a view of its own, a PDFCursorManagingImageView, 16 points square, laid on the
-/// page's view: as it comes into the window it is hidden. Not in the file, which keeps the note where every reader
-/// finds it; Preview keeps its bubble. With no such class, nothing.
+/// macOS 27's PDFKit lays a bubble at the top right of a highlight or an underline with a note, once the file is read,
+/// as Preview shows it, over Proof's own sign (developer.apple.com/forums/thread/848122 knows no switch for it). It is
+/// a view of its own laid on the page's view, a PDFCursorManagingImageView, not drawn into the page. With no such
+/// class, nothing.
 enum CommentBadge {
     static let install: Void = {
         guard let badge = NSClassFromString("PDFCursorManagingImageView"), badge.isSubclass(of: NSView.self),

@@ -1,17 +1,6 @@
-/* ========================================================= The Mac apps' palette: the desk's (core/desk/palette.js) in
-   the native apps, as Obsidian's and VS Code's. ⌘P opens it over the window in front and closes it. One panel of the
-   system's regular glass a third down the window: the field, then eight rows, each the command, its menu's name faint
-   after it (a document: its date), its key at the right. The rows are Commands.swift's registry, asked as the palette
-   opens what applies now; the nearest first, as the desk's: a title beginning with what is typed, then one with a word
-   that does, then one holding it; among equals the commands, the documents, the settings; a command with an argument
-   first when its words read ("add tag DRL paper"), and chosen without one its words put in the field for the rest.
-   Empty, the rows run last. ↑ ↓ choose, Return runs, Esc or a click elsewhere closes; the pointer chooses a row only
-   once it has moved, as Spotlight's (a pointer resting where the panel opens chose a row it had not been moved to).
-   Motion (the native trial, lib/mac-palette-window/palette.swift): it comes and goes by the glass's own Materialize;
-   Return closes it at once, the command's result being the answer; the rows and the choice move with no motion. It is a
-   small panel of its own, a child of the window, so that the window keeps its first responder: a command run from here
-   is sent where its menu item would send it (the note's view, the window, the document), never to the field.
-   ========================================================= */
+/* the desk's palette in the native apps, as Obsidian's and VS Code's; the pointer chooses a row only once it has moved,
+   as Spotlight's. A panel of its own, a child of the window, so that the window keeps its first responder and a command
+   goes where its menu item would send it, never to the field */
 import AppKit
 import SwiftUI
 
@@ -24,16 +13,24 @@ import SwiftUI
   private var closing = false
 
   var isOpen: Bool { panel?.isVisible == true && !closing }
-  /* the field's words before anything is typed: what the app's palette finds */
   var placeholder: LocalizedStringResource = "Search commands" { didSet { model.placeholder = String(localized: placeholder) } }
+  /// How the palette looks and moves; each app gives its own (`.frame` in the Mac apps).
+  struct Look {
+    /// The chosen row's fill, asked at each drawing.
+    var chosenRow: () -> Color
+    /// Coming (true) and going.
+    var motion: (Bool) -> Animation
+    var outSeconds: Double
+  }
+  var look = Look(chosenRow: { Color.accentColor.opacity(0.22) }, motion: { _ in .default }, outSeconds: 0.2)
 
-  /* ⌘P: open over the window in front, or close */
+  /* ⌘P */
   @objc func toggle(_ sender: Any?) { isOpen ? close(animated: true) : open() }
 
   func open() {
-    /* the window in front; with the app not active (a trial), its front titled window */
+    /* with the app not active (a trial), its front titled window */
     let front = NSApp.mainWindow ?? NSApp.keyWindow ?? NSApp.orderedWindows.first { $0.isVisible && $0.styleMask.contains(.titled) }
-    /* never over a window with no title bar: a talk has no palette, as the desk's has none */
+    /* a talk has no palette, as the desk's has none */
     guard let parent = front, !(parent is PalettePanel), parent.isVisible, parent.styleMask.contains(.titled) else { return }
     self.parent = parent
     model.rows = AppCommands.shared.rows(over: parent)   /* asked now, of the window, while what had the keys still has them */
@@ -50,7 +47,7 @@ import SwiftUI
     var t = Transaction(); t.disablesAnimations = true
     withTransaction(t) { model.open = false }
     p.makeKeyAndOrderFront(nil)
-    withAnimation(.spring(duration: 0.32, bounce: 0.12)) { model.open = true }
+    withAnimation(look.motion(true)) { model.open = true }
     if mouse == nil {
       mouse = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { [weak self] e in
         if e.window === self?.panel { self?.model.moved = true }
@@ -59,22 +56,22 @@ import SwiftUI
     }
   }
 
-  /* Esc, a click elsewhere: the glass goes as it came; Return: at once */
+  /* Return closes at once, the command's result being the answer */
   func close(animated: Bool) {
     guard let p = panel, p.isVisible, !closing else { return }
     closing = true
     if animated {
-      withAnimation(.smooth(duration: 0.22)) { model.open = false }
-      DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) { [weak self] in self?.finishClosing() }
+      withAnimation(look.motion(false)) { model.open = false }
+      DispatchQueue.main.asyncAfter(deadline: .now() + look.outSeconds + 0.04) { [weak self] in self?.finishClosing() }
     } else {
       var t = Transaction(); t.disablesAnimations = true
       withTransaction(t) { model.open = false }
       finishClosing()
     }
   }
-  /* the panel taken away once the glass has gone, the window given the keys back */
   private func finishClosing() {
-    guard let p = panel else { return }
+    /* a ⌘P during the fade reopens it (closing false) before the fade's scheduled end */
+    guard closing, let p = panel else { return }
     parent?.removeChildWindow(p)
     p.orderOut(nil)
     if parent?.isVisible == true { parent?.makeKey() }
@@ -82,9 +79,8 @@ import SwiftUI
   }
 
 
-  /* Return, or a click on a row */
   fileprivate func run(_ m: PaletteModel.Match) {
-    if m.row.kind == .argument && m.argument == nil {   /* its words, then type the rest */
+    if m.row.kind == .argument && m.argument == nil {
       model.query = m.row.stem; model.chosen = 0
       return
     }
@@ -104,7 +100,6 @@ import SwiftUI
                                                         cancel: { [weak self] in self?.close(animated: true) }))
     return p
   }
-  /* a click in the window, or another app: the panel has lost the keys */
   func windowDidResignKey(_ n: Notification) { close(animated: true) }
 }
 
@@ -127,13 +122,12 @@ final class PalettePanel: NSPanel {
 
   var blank: Bool { query.trimmingCharacters(in: .whitespaces).isEmpty }
 
-  /* the desk's rule (core/desk/palette.js, match) */
+  /* the desk's rule */
   var matches: [Match] {
     let raw = query.trimmingCharacters(in: .whitespaces), t = raw.lowercased()
     if t.isEmpty {
       let shown = recent.compactMap { id in rows.first { $0.id == id } }.map { Match(row: $0, argument: nil) }
       if !shown.isEmpty { return Array(shown.prefix(8)) }
-      /* nothing run yet: the app's own commands, the app's menu and Edit's last */
       let late: (AppCommands.Row) -> Bool = { $0.id.hasPrefix("app.") || $0.id.hasPrefix("edit.") }
       let cmds = rows.filter { $0.kind == .command }
       return Array((cmds.filter { !late($0) } + cmds.filter(late)).prefix(8)).map { Match(row: $0, argument: nil) }
@@ -172,8 +166,8 @@ struct PaletteView: View {
   @FocusState private var focused: Bool
 
   var body: some View {
-    GlassEffectContainer {
-      if model.open { panel.glassEffectTransition(.materialize) }
+    GlassGroup {
+      if model.open { panel.glassTransition(.materialize) }
     }
     .padding(Self.margin)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -183,10 +177,9 @@ struct PaletteView: View {
     let ms = model.matches, chosen = min(model.chosen, max(0, ms.count - 1))
     return VStack(spacing: 0) {
       TextField(model.placeholder, text: $model.query)
-        .textFieldStyle(.plain).font(.system(size: 17)).focused($focused)
+        .textFieldStyle(.plain).font(.title2).focused($focused)
         .frame(height: 42).padding(.horizontal, 12)
-        /* the rows and the one chosen read from the model as the key is pressed: a text field keeps the first of these
-           actions it is given, so ones holding the rows as drawn then went on choosing from them */
+        /* read from the model at the key: a text field keeps the first of these actions it is given */
         .onSubmit { let ms = model.matches; if !ms.isEmpty { run(ms[min(model.chosen, ms.count - 1)]) } }
         .onKeyPress(.escape) { cancel(); return .handled }
         .onKeyPress(.downArrow) { step(1); return .handled }
@@ -195,7 +188,7 @@ struct PaletteView: View {
       Rectangle().fill(.primary.opacity(0.10)).frame(height: 0.5).padding(.horizontal, 2)
       VStack(spacing: 0) {
         if model.blank && !ms.isEmpty {
-          Text("Recent").font(.system(size: 11, weight: .semibold)).foregroundStyle(.tertiary)
+          Text("Recent").font(.subheadline.weight(.semibold)).foregroundStyle(.tertiary)
             .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 3)
         }
         if ms.isEmpty {
@@ -211,7 +204,7 @@ struct PaletteView: View {
     }
     .padding(6)
     .frame(width: 580)
-    .glassEffect(.regular, in: .rect(cornerRadius: 20))
+    .rimmedGlass(.regular, in: .rect(cornerRadius: 20))
   }
 
   private func step(_ by: Int) {
@@ -223,13 +216,13 @@ struct PaletteView: View {
     let r = m.row
     let title = m.argument.map { r.title.replacingOccurrences(of: "…", with: $0) } ?? r.title
     return HStack(spacing: 10) {
-      Text(title).font(.system(size: 14)).lineLimit(1)
-      if !r.detail.isEmpty { Text(r.detail).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1) }
+      Text(title).font(.body).lineLimit(1)
+      if !r.detail.isEmpty { Text(r.detail).font(.callout).foregroundStyle(.secondary).lineLimit(1) }
       Spacer(minLength: 12)
-      Text(r.key).font(.system(size: 12)).foregroundStyle(.secondary).monospacedDigit()
+      Text(r.key).font(.callout).foregroundStyle(.secondary).monospacedDigit()
     }
     .padding(.horizontal, 12).frame(height: 32)
-    .background { if chosen { RoundedRectangle(cornerRadius: 9, style: .continuous).fill(AppColour.chosen().rows) } }
+    .background { if chosen { RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Palette.shared.look.chosenRow()) } }
     .contentShape(Rectangle())
     .accessibilityAddTraits(chosen ? .isSelected : [])
   }

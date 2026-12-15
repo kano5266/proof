@@ -1,4 +1,5 @@
 .build/
+Sources/ProofCore/.swiftpm/
 .DS_Store
 demo/*.aux
 demo/*.log

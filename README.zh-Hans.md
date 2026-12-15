@@ -17,6 +17,7 @@ Proof 是为写论文、读论文的人打造的 PDF 阅读器。LaTeX 一编译
 - Vim 按键、命令面板，按 `f` 即可用键盘点按任何链接。
 - 双向 SyncTeX、每次编译自动重载，并显示每次编译改了什么。
 - 图、公式和参考文献的预览，批注直接保存在 PDF 里。
+- 用你已经在用的编程智能体（如 Claude Code 或 Codex）就这份 PDF 对话。
 
 ## 就在编辑器旁边
 
@@ -43,6 +44,10 @@ LaTeX 每次重写 PDF，Proof 都会重新载入并保持你的阅读位置。S
 <p align="center"><img src="docs/images/marks-light.gif" width="800" alt="Text selected and highlighted from the bar over it, a note added, and a shape drawn from the tool rail."></p>
 
 选中文字会出现一个小工具条：选一种颜色即可高亮或加下划线，也可以附上笔记。右侧的批注工具里有便笺、文本、画笔和形状，每种都有自己的颜色和粗细。批注以标准注释保存在 PDF 里，“预览”等其他应用也能显示，边栏会按阅读顺序列出所有批注。
+
+## 就 PDF 提问
+
+选中文字后按上方工具条旁的“提问”，或用 Option+Cmd+5 打开对话，向你已经在用、并已付费的编程智能体（如 Claude Code 或 Codex）提问，它使用自己的账户登录。选中的文字会随问题一起发送；按住 Option 拖动，可以框出页面上的一块区域来提问。回答会引用页码、章节和公式，点击即可跳转。你问的内容和这份 PDF 会发送给该智能体的提供方。对话默认关闭，可在 设置 › 对话 中开启。
 
 ## 一切都能用 Vim 按键完成
 
@@ -77,12 +82,12 @@ LaTeX 每次重写 PDF，Proof 都会重新载入并保持你的阅读位置。S
 
 ## 安装
 
-从[最新版本](../../releases/latest)下载 `Proof.zip`，解压后把 Proof 拖到“应用程序”文件夹。需要运行 macOS 26 或更高版本的 Apple 芯片 Mac。界面支持英文、日文和简体中文。
+从[最新版本](../../releases/latest)下载 `Proof.dmg`，打开后把 Proof 拖到“应用程序”文件夹。需要运行 macOS 15 或更高版本的 Apple 芯片 Mac。界面支持英文、日文和简体中文。
 
 也可以用 [Homebrew](https://brew.sh) 安装：
 
 ```sh
-brew install --cask kano5266/proof/proof
+brew install --cask kano5266/tap/proof
 ```
 
 Proof 每天在 GitHub 上检查一次新版本，如有更新，会在边栏提示。除此之外不发送任何内容。可以在设置 › 通用中关闭。
@@ -97,7 +102,7 @@ SyncTeX 适用于任何 TeX 发行版（MacTeX、Homebrew 的 `texlive`、TinyTe
 
 ## 从源码构建
 
-Proof 只需 Apple 命令行工具（`xcode-select --install`）中的 `swiftc` 和 `clang` 即可构建，无需 Xcode 项目；`clang` 用于编译 `Sources/SyncTeX` 中 TeX Live 的 SyncTeX 解析器。日文和中文界面需要完整 Xcode 中的 `xcstringstool`；没有它，则只构建英文版。
+Proof 只需 Apple 命令行工具（`xcode-select --install`）中的 `swiftc` 和 `clang` 即可构建，无需 Xcode 项目；`clang` 用于编译 `Sources/ProofCore` 中 TeX Live 的 SyncTeX 解析器。该文件夹是 Proof 的核心，一个 Swift 包：不依赖窗口、从 PDF 中读取内容的部分。在其中运行 `swift test` 即可执行测试（需要 `pdflatex`）。日文和中文界面需要完整 Xcode 中的 `xcstringstool`；没有它，则只构建英文版。
 
 ```sh
 ./build.sh            # .build/Proof.app

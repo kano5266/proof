@@ -1,19 +1,18 @@
-// HiddenText: the text a page holds but never shows, clipped away. PDFKit says nothing of clipping, so the page's
-// drawing is walked here with CGPDFScanner, as Zotero's pdf.js walks it: each glyph drawn, where it starts and its
-// size, and whether it falls inside the clip then. Only clipping hides; text in the invisible mode stays (a scanned
-// paper's recognised text stands for the words seen). Read once a page, kept for the page; PDFKit only.
+// the text a page holds but never shows, clipped away (a figure that is a whole page of its own, cropped to a sliver):
+// PDFKit reads it as the page's text and says nothing of clipping, so the drawing is walked with CGPDFScanner, as
+// Zotero's pdf.js evaluator keeps the clip as it draws, a form's box narrowing it. Only clipping hides: text in the
+// invisible mode stays, as a scanned paper's recognised text stands for the words seen.
 import PDFKit
 
-final class HiddenText {
-    /// A glyph as drawn: where it starts on its baseline, where it ends, and its size, in the page's points.
-    struct Glyph { let x0, x1, baseline, size: CGFloat }
-    /// The glyphs drawn outside the clip, and those drawn inside it.
-    private(set) var hidden: [Glyph] = [], shown: [Glyph] = []
+public final class HiddenText {
+    /// In the page's points.
+    public struct Glyph { let x0, x1, baseline, size: CGFloat }
+    public private(set) var hidden: [Glyph] = [], shown: [Glyph] = []
     var isEmpty: Bool { hidden.isEmpty }
 
     private static let cache = NSCache<PDFPage, HiddenText>()
-    /// The page's hidden text, read once (NSCache: the marks' queue and the main thread both ask).
-    static func of(_ page: PDFPage) -> HiddenText {
+    /// NSCache: the marks' queue and the main thread both ask.
+    public static func of(_ page: PDFPage) -> HiddenText {
         if let known = cache.object(forKey: page) { return known }
         let h = HiddenText()
         if let ref = page.pageRef { h.scan(ref) }
@@ -25,7 +24,7 @@ final class HiddenText {
 
     /// Whether most letters of a stretch of the page's text were drawn outside the clip: a mention there names nothing,
     /// and a caption there is not what a mention names.
-    static func hides(_ r: NSRange, on page: PDFPage) -> Bool {
+    public static func hides(_ r: NSRange, on page: PDFPage) -> Bool {
         let h = of(page)
         guard !h.isEmpty, let s = page.string as NSString? else { return false }
         var letters = 0, gone = 0
@@ -36,8 +35,9 @@ final class HiddenText {
         }
         return gone * 2 > letters
     }
-    /// Whether a search's match is text its page never shows.
-    static func hides(_ match: PDFSelection) -> Bool {
+    /// Whether a search's match is text its page never shows; PDFKit's and poppler's search keep such matches, and
+    /// Zotero's find too, whose text has no clip.
+    public static func hides(_ match: PDFSelection) -> Bool {
         guard let p = match.pages.first, match.numberOfTextRanges(on: p) > 0 else { return false }
         return hides(match.range(at: 0, on: p), on: p)
     }
@@ -46,7 +46,7 @@ final class HiddenText {
     /// point, and a copy set at 93 % is narrower), its baseline only a little (the box's height is the line's, at times
     /// twice the type's, so a baseline read from it is a guess); a copy may lie a point from the text shown, so never
     /// "any shown glyph near".
-    func hides(_ box: CGRect) -> Bool {
+    public func hides(_ box: CGRect) -> Bool {
         guard !hidden.isEmpty, box.width > 0 else { return false }
         let base = box.minY + box.height * 0.22
         func nearest(_ rows: [Int: [Glyph]]) -> CGFloat {
@@ -62,8 +62,8 @@ final class HiddenText {
         let h = nearest(hiddenRows)
         return h <= max(1.5, box.height * 0.15) && h < nearest(shownRows)
     }
-    /// The glyphs by baseline, 4 points a row, for hides(_:): made once the page is read, before it is shared (the
-    /// marks' queue and the main thread both ask).
+    /// The glyphs by baseline, 4 points a row: made before the page is shared, as the marks' queue and the main thread
+    /// both read them.
     private var hiddenRows: [Int: [Glyph]] = [:], shownRows: [Int: [Glyph]] = [:]
 
    // ---------- the walk ----------

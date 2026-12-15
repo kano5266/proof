@@ -1,22 +1,27 @@
-// Rounded page corners, a Setting. PDFKit draws each page in a view of its own (PDFPageView, made as pages come into
-// view, sized in the page's points and scaled with the zoom): its layer is given a corner radius and clips to it, so
-// the radius is in the page's own points and grows with the zoom as a sheet's corner would. A page class drawing itself
-// clipped (the document's classForPage) was tried first: PDFKit makes the pages of it but never calls its
-// draw(with:to:) on macOS 27, for the view or a thumbnail. The thumbnails are Proof's own pictures (Reader.swift,
-// Pages), clipped as they are made. PDFKit's soft shadow is drawn square, so with rounded corners it is off
-// (Reader.cornersChanged). Nothing of the file changes.
+// PDFKit draws each page in a view of its own, sized in the page's points and scaled with the zoom, so a radius on its
+// layer grows with the zoom. On macOS 27 PDFKit never calls a classForPage page's draw(with:to:), and draws its shadow
+// square. The page's view is the document view's subview whose frame is the page's rectangle: on macOS 26 the document
+// view also holds a view of no size.
 import AppKit
+import PDFKit
 
 enum PageCorners {
-    /// Settings' Pages › Rounded corners: 10 of the page's points (about 14 on screen at a window's width), or square.
+    /// In the page's points: 10 is about 14 on screen at a window's width.
     static var radius: CGFloat { (UserDefaults.standard.object(forKey: "roundedPages") as? Bool ?? true) ? 10 : 0 }
 
-    /// Each page's view in the document now (more are made as the pages scroll: called again then) given the radius.
-    static func apply(to documentView: NSView?) {
+    /// PDFKit makes more page views as the pages scroll: called again then.
+    static func apply(to pdf: PDFView) {
+        guard let doc = pdf.documentView else { return }
         let r = radius
-        for v in documentView?.subviews ?? [] where String(describing: type(of: v)) == "PDFPageView" {
-            guard let l = v.layer, l.cornerRadius != r || l.masksToBounds != (r > 0) else { continue }
+        for v in doc.subviews {
+            guard let l = v.layer, l.cornerRadius != r || l.masksToBounds != (r > 0), isPage(v, in: pdf, doc) else { continue }
             l.cornerRadius = r; l.cornerCurve = .continuous; l.masksToBounds = r > 0
         }
+    }
+    private static func isPage(_ v: NSView, in pdf: PDFView, _ doc: NSView) -> Bool {
+        let f = v.frame
+        guard f.width > 0, let page = pdf.page(for: pdf.convert(NSPoint(x: f.midX, y: f.midY), from: doc), nearest: false) else { return false }
+        let p = doc.convert(pdf.convert(page.bounds(for: pdf.displayBox), from: page), from: pdf)
+        return abs(p.minX - f.minX) < 0.5 && abs(p.minY - f.minY) < 0.5 && abs(p.width - f.width) < 0.5 && abs(p.height - f.height) < 0.5
     }
 }

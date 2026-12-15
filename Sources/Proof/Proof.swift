@@ -1,8 +1,3 @@
-// Proof: a PDF reader for writing LaTeX, and nothing else. The page alone in a window, read again whenever a build
-// rewrites the file (at the same place), and linked to the source both ways by SyncTeX through TeX Live's own
-// `synctex`: Neovim's vimtex shows its line here (\lv), and Cmd+click here puts Neovim's cursor on the line it came
-// from. Keys are vim's. Built by build.sh into mac/.build/Proof.app (swiftc, signed ad hoc: this Mac's own). This file
-// is the app: its window round a Reader (Reader.swift), the menus and the command line.
 // Proof sync <pdf> <line> <tex> from vimtex: show <line> of <tex> in <pdf> (the running Proof shows it, or one starts)
 // Proof open <pdf> open a PDF
 // (Finder, `open -a Proof x.pdf`) open a PDF
@@ -10,19 +5,14 @@ import AppKit
 import PDFKit
 import SwiftUI
 import UniformTypeIdentifiers
+import ProofCore
 
-/// The app's own id: local.proof.reader, or a trial's copy's (build.sh trial), so a trial's requests reach the trial alone.
-let bundleID = Bundle.main.bundleIdentifier ?? "local.proof.reader"
 let syncNote = Notification.Name(bundleID == "local.proof.reader" ? "local.proof.request" : bundleID + ".request")
 
 // ---------- a window: one PDF ----------
 
-/// Proof's window round a Reader (Reader.swift), in the Capsule Mac apps' frame (Sidebar.swift): the page a card on the
-/// app colour's wash, its header the buttons asked for and the search, the reader's contents a column beside it. A
-/// loose PDF's document: only so the title can show macOS's own popover (Name, Tags, Where) and the system follow the
-/// file. It reads nothing and never saves: Proof reads the PDF itself and writes its marks itself (Marks.swift). A
-/// LaTeX build and a paper of Capsule Papers' have none: LaTeX writes the one again at each build, and Papers keeps the
-/// other in its library's folder by name.
+/// Only so the title can show macOS's own popover (Name, Tags, Where) and the system follow the file. A LaTeX build and
+/// a paper of Capsule Papers' have none: LaTeX writes the one again at each build, and Papers keeps the other by name.
 final class PDFFile: NSDocument {
     var moved: ((URL) -> Void)?
     override class var autosavesInPlace: Bool { false }
@@ -33,39 +23,73 @@ final class PDFFile: NSDocument {
     override var fileURL: URL? { didSet { if let u = fileURL, u.standardizedFileURL != oldValue?.standardizedFileURL { moved?(u) } } }
 }
 
-final class ReaderWindow: NSObject, NSWindowDelegate {
-    let reader: Reader
-    var url: URL { reader.url }
-
-    // the window: the page's card, the column beside it
+final class ReaderWindow: ReaderPanel, NSWindowDelegate, TabbedWindow {
     let window: NSWindow
-    let holder = NSViewController()
-    let model = SidebarModel()
-    private var swiping: Any?, escaping: Any?
-    /// What has the keys, logged while the setting focusLog is on (defaults write local.proof.reader focusLog -bool
-    /// true): each change, the view given them and the calls that gave them, to ~/Library/Logs/Proof/focus.log. Added
-    /// 2026-11-23, when a click on the search button left the keys on the page in use and no trial could make it
-    /// happen.
+    /// On with defaults write local.proof.reader focusLog -bool true.
     private var keysLog: NSKeyValueObservation?
-    /// The column out or away: it slides there (Frame.slide) unless a swipe has already brought it; the place marked in
-    /// its lists, and the page's sidebar button put away while the column's own shows.
-    var sidebarShown = false {
-        didSet {
-            guard sidebarShown != oldValue else { return }
-            let to: CGFloat = sidebarShown ? 1 : 0
-            if model.reveal != to {
-                withAnimation(Frame.slide) { model.reveal = to }
-            }
-            look()
-            if sidebarShown { reader.markContents() } else { reader.contentsHidden() }
-        }
-    }
     var onClose: (() -> Void)?
-    private var fullScreen: FullScreenForm?   // full screen without the empty toolbar, the header sliding between its forms (mac/Text/Chrome.swift)
+    private var fullScreen: FullScreenForm?
     var onMoved: ((URL, URL) -> Void)?   // the app's table of windows told: from, to
+    var onTabClosed: ((URL) -> Void)?   // the app's table told a PDF of this window has gone
 
-    /* an ordinary PDF's document (PDFFile), behind the window so its title can show the system's popover; none for a
-       build or a paper of Papers' */
+    /* ---------- the window's tabs: the PDFs open in it (model.tabs), the reader reading the one shown
+       (Reader.switchFile, which saves the one left and keeps a few read lately); each one's sidebar, list and search
+       kept as it was left, as Capsule Papers' tabs keep theirs (ReaderTabs.swift) ---------- */
+    private struct TabState { var pane: Pane?; var sidebarOut = false; var query = "" }
+    private var states: [URL: TabState] = [:]
+
+    /// A PDF put in this window as a tab, before another or at the end, and shown unless asked not to.
+    func addTab(_ u: URL, before: URL? = nil, show: Bool = true) {
+        let u = u.standardizedFileURL
+        if !model.tabs.contains(u) { model.tabs.append(u) }
+        if let before { model.tabs = model.tabs.moving([u], before: before.standardizedFileURL, id: { $0 }) }
+        if show { showTab(u) }
+    }
+    /// A tab of this window shown: the reader switched to its PDF, the one left kept as it was.
+    func showTab(_ u: URL) {
+        let u = u.standardizedFileURL
+        guard model.tabs.contains(u), u != url.standardizedFileURL else { return }
+        states[url.standardizedFileURL] = TabState(pane: model.pane, sidebarOut: sidebarShown, query: model.searching ? model.query : "")
+        if model.searching { endSearch() }
+        document(false)
+        reader.switchFile(to: u)
+        model.pdf = u
+        window.title = u.lastPathComponent
+        window.representedURL = u
+        let s = states[u] ?? TabState()
+        let pane = s.pane.flatMap { $0 == .results ? nil : $0 } ?? Pane.remembered
+        reader.contents.show(pane); model.pane = pane
+        if sidebarShown != s.sidebarOut { sidebarShown = s.sidebarOut }
+        if !s.query.isEmpty { askSearch(); model.query = s.query; typed(s.query) }
+        window.makeFirstResponder(reader.pdf)
+    }
+    /// A tab closed: the one after it shown, else the one before (as Safari closes a tab); the last closes the window.
+    func closeTab(_ u: URL) {
+        let u = u.standardizedFileURL
+        guard let i = model.tabs.firstIndex(of: u) else { return }
+        guard model.tabs.count > 1 else { window.performClose(nil); return }
+        if u == url.standardizedFileURL { showTab(model.tabs[i + 1 < model.tabs.count ? i + 1 : i - 1]) }
+        model.tabs.removeAll { $0 == u }
+        states[u] = nil
+        onTabClosed?(u)
+    }
+    var onTabPut: ((URL) -> Void)?   // the app's table told a PDF from another window is in this one
+
+    /* ---------- moved between windows by the app's WindowTabs: a tab is its PDF, open all the while ---------- */
+    var tabWindow: NSWindow { window }
+    var tabIDs: [URL] { model.tabs }
+    var shownTab: URL? { url.standardizedFileURL }
+    func takeTab(_ u: URL) -> URL? {
+        let u = u.standardizedFileURL
+        guard model.tabs.contains(u) else { return nil }
+        if model.tabs.count == 1 { model.tabs = []; return u }
+        let told = onTabClosed
+        onTabClosed = nil; closeTab(u); onTabClosed = told
+        return u
+    }
+    func putTab(_ u: URL, before: URL?, show: Bool) { addTab(u, before: before, show: show); onTabPut?(u.standardizedFileURL) }
+    func closeEmptied() { model.tabs = []; window.close() }
+
     private var file: PDFFile?, filing: NSWindowController?
     private func document(_ on: Bool) {
         if on, file == nil {
@@ -81,26 +105,26 @@ final class ReaderWindow: NSObject, NSWindowDelegate {
         }
         if model.document !== file { model.document = file }
     }
-    /// The PDF renamed or moved while open, from its title's popover: the reader, the title, the Chat and the app's
-    /// table follow it to its new place.
     private func followMove(to new: URL) {
         let old = reader.url
         reader.moved(to: new)
         model.pdf = new
+        model.tabs = model.tabs.map { $0 == old.standardizedFileURL ? new.standardizedFileURL : $0 }
+        MainActor.assumeIsolated { ProofChat.moved(from: old, to: new) }
         onMoved?(old, new)
     }
 
     init(url: URL) {
-        reader = Reader(url: url)
         let kind = NSWindow.self
         window = kind.init(contentRect: NSRect(x: 0, y: 0, width: 760, height: 980),
                            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
-        super.init()
+        super.init(url: url, hosted: false)
+        reader.keepsRecent = true   // its tabs' PDFs kept a while once left, as Papers' tabs keep theirs
+        model.tabs = [url.standardizedFileURL]
+        model.showTab = { [weak self] in self?.showTab($0) }
+        model.closeTab = { [weak self] in self?.closeTab($0) }
         window.title = url.lastPathComponent
-        // no bar and no title: the window's own buttons where macOS puts them, Proof's (the sidebar's, zoom, search) on
-        // their line over the page, each shown or not by View > Sidebar Button, Zoom Buttons, Search Button
-        // (remembered); with none, the page alone to its card's top (look()). A toolbar of nothing, for the title bar's
-        // height alone, as Notes' and Text's
+        // a toolbar of nothing, for the title bar's height alone
         window.toolbar = NSToolbar(identifier: "proof")
         window.toolbarStyle = .unified
         fullScreen = MainActor.assumeIsolated {
@@ -112,162 +136,31 @@ final class ReaderWindow: NSObject, NSWindowDelegate {
 
         window.isReleasedWhenClosed = false
         window.delegate = self
-        look()   // the buttons shown or hidden; the page's inset waits for the page to be in the window (the next look)
-
-        // the frame (Sidebar.swift): the page a card on the wash, and the column parked past the left edge until asked
-        // for (t, Ctrl+Cmd+S, the View menu, the button, a swipe), coming in beside the page, which gives it the room
-        holder.addChild(reader)
-        let lists = reader.contents.view
-        // the pages' view, the whole window (Sidebar.swift, PageHost): the column's room its inset, set at every step
-        // of the slide
-        let page = PageHost(page: reader.view)
-        page.setInset = { [weak self] l, r in self?.reader.setInsets(left: l, right: r) }
-        reader.onCard = true
-        // the lists on the card's own ground: cleared once their view is loaded, as loading sets their style
-        for list in [reader.contents.list, reader.contents.pages, reader.contents.marks] as [NSTableView] { list.backgroundColor = .clear }
-        let host = NSHostingView(rootView: ProofFrame(model: model, page: page, lists: lists, room: { [weak page] l, full in page?.room(l, full: full) }))
-        host.sizingOptions = []
-        host.frame = NSRect(x: 0, y: 0, width: 760, height: 980)
-        holder.view = host
+        look()   // the page's inset waits for the page to be in the window (the next look)
+        buildFrame()
         window.contentViewController = holder
-        swiping = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] e in self?.swipe(e) ?? e }
-        // Esc in the search field ends the search, an empty one too (the field's own Esc only empties it)
-        escaping = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
-            guard let self, e.window === self.window, e.keyCode == 53, self.model.searching, self.window.firstResponder is NSText else { return e }
-            self.endSearch(); return nil
-        }
+        wire()
         window.setFrameAutosaveName("Proof")
         if UserDefaults.standard.bool(forKey: "focusLog") { keysLog = ReaderWindow.logKeys(of: window) }
-        reader.onPane = { [weak self] p in self?.showPane(p) }
-        reader.sidebarOpen = { [weak self] in self?.sidebarShown == true }
-        reader.onSearchKey = { [weak self] in self?.askSearch() }
-        let pane = Pane(rawValue: UserDefaults.standard.integer(forKey: "pane")) ?? .contents
-        reader.contents.show(pane)
-        model.pane = pane
-        model.choose = { [weak self] p in self?.choosePane(p) }
-        model.pdf = reader.url
-        model.undoMarks = { [weak self] marks in if !marks.isEmpty { self?.reader.remove(marks, name: String(localized: "Claude's Marks", comment: "Undo action name: a chat turn's marks taken away")) } }
-        model.toggle = { [weak self] in self?.toggleContents() }
-        // a build's Diff button (Sidebar.swift, BuildTools): ⌘D's, lit while the diff is asked for, dimmed with nothing to compare
-        model.toggleDiff = { [weak self] in self?.reader.toggleDiff() }
-        reader.onWash = { [weak self] on in self?.model.washHidden = !on }
-        reader.onPageUp = { [weak self] up in self?.model.pageUp = up }   // the title rides up with the page (Reader.titleMoved)
         window.representedURL = url   // the Window menu and Mission Control know the window's file
-        reader.onDiffState = { [weak self] in guard let self else { return }; self.model.diffOn = self.reader.diffWanted; self.model.canDiff = self.reader.canDiff }
-        model.zoom = { [weak self] bigger in guard let self else { return }; if self.reader.diffShown { self.reader.diff?.zoom(bigger ? 1.25 : 1 / 1.25) } else { self.reader.pdf.zoom(in: bigger) } }
-        model.step = { [weak self] by in self?.stepFind(by) }
-        model.leaveField = { [weak self] in self?.reader.backToPage() }   // the field stays, the keys the page's
-        model.typed = { [weak self] q in self?.typed(q) }
-        reader.onFound = { [weak self] in
-            guard let self else { return }
-            self.model.foundCount = self.reader.pdf.matches.count; self.model.foundAt = max(0, self.reader.pdf.matchAt); self.model.seeking = self.reader.seeking != nil
-        }
-        reader.onSearchEsc = { [weak self] in guard let self, self.model.searching else { return false }; self.endSearch(); return true }
-        model.endSearch = { [weak self] in self?.endSearch() }
-        model.openSearch = { [weak self] in self?.askSearch() }
-        // the tools' rail (Tools.swift): a tool chosen there or by the menu, the colour shared with the marks
-        model.chooseTool = { [weak self] t in self?.reader.setTool(t) }
-        reader.onTool = { [weak self] t in if self?.model.tool != t { withAnimation(SidebarModel.glassMotion) { self?.model.tool = t } } }   // the colours morph in
-        reader.onFold = { [weak self] in if self?.model.railOpen == true { self?.model.toggleRail() } }
         DispatchQueue.main.async { [weak self] in self?.look() }   // again once the window has its size
 
         restyle()
         reader.start()
     }
 
-   // ---------- the sidebar: the contents or the pages ----------
-
-    /// Opt+Cmd+1, Ctrl+Cmd+S, the buttons: the sidebar opened, showing what it showed last, or closed.
-    func toggleContents() {
-        let opening = !sidebarShown
-        sidebarShown = opening
-        if opening { reader.focusContents() } else { reader.backToPage() }
-    }
-    /// The card's switch, Opt+Cmd+2, 3 and 4: the sidebar open on that pane (chosen again while shown, it stays, as Preview's).
-    func choosePane(_ p: Pane) {
-        reader.contents.show(p); if p != .results { UserDefaults.standard.set(p.rawValue, forKey: "pane") }   // a search's results not kept
-        model.pane = p
-        sidebarShown = true
-        reader.focusContents()
-    }
-    /// t, T: the same, but asked for the pane it already shows, the sidebar closes (the key a toggle, as vim's).
-    func showPane(_ p: Pane) {
-        if sidebarShown && reader.contents.mode == p { toggleContents(); return }
-        choosePane(p)
-    }
-
-    /// The two-finger swipe across: to the right the column comes, to the left it goes, following the fingers. Begun
-    /// over the column, or over the page unless the page is wider than its card.
-    private var swipeBegan = false
-    private func swipe(_ e: NSEvent) -> NSEvent? {
-        guard e.window === window, e.hasPreciseScrollingDeltas, NSEvent.isSwipeTrackingFromScrollEventsEnabled else { return e }
-        if e.phase.contains(.began) {
-            let overSidebar = model.reveal > 0.5 && e.locationInWindow.x <= Frame.inset + model.column
-            let across = reader.pdf.scroller.map { ($0.documentView?.frame.width ?? 0) > $0.contentView.bounds.width + 1 } ?? false
-            swipeBegan = overSidebar || !across
-            return e
-        }
-        guard swipeBegan, e.phase.contains(.changed), abs(e.scrollingDeltaX) > abs(e.scrollingDeltaY) else {
-            if e.phase.contains(.changed) { swipeBegan = false }   // a scroll down: not a swipe
-            return e
-        }
-        swipeBegan = false
-        Swipe.follow(e, from: model.reveal.rounded(), least: 0, most: 1) { [weak self] v, t in
-            guard let self else { return }
-            withTransaction(t) { self.model.reveal = v }
-            if v == 0 || v == 1 { self.sidebarShown = v == 1 }   // at a stop: the lists marked, the button, the keys
-        }
-        return nil
-    }
-
-   // ---------- the look: no bar, no title, the buttons asked for ----------
-
-    /// Proof's buttons, each shown or not as the View menu says (all shown at first, for a stranger to find things).
-    static let buttons = ["sidebarButton", "zoomButtons", "searchButton"]
-    static func shows(_ key: String) -> Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
-
-    /// The look: no bar and no title, the buttons asked for on the header over the pages. With any of them, the first
-    /// page starts below the header and scrolls up under it to the window's top; with none, the frame's inset above it.
-    func look() {
+    override func look() {
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
-        let b = SidebarModel.Buttons(sidebar: ReaderWindow.shows("sidebarButton"), zoom: ReaderWindow.shows("zoomButtons"), search: ReaderWindow.shows("searchButton"))
-        if model.buttons != b { model.buttons = b }
-        let can = reader.canMark   // a build takes no marks: no rail, no tool, no Chat
-        if !can, model.pane == .chat { choosePane(.contents) }
-        if model.canMark != can { model.canMark = can; if !can { reader.setTool(nil) } }
-        document(can && !isPaper(url))
-        let any = b.sidebar || b.search   // the header's own: the zoom group is at the bottom right
-        guard let root = reader.pdf.superview else { return }
-        root.layoutSubtreeIfNeeded()
-        let was = reader.barInset, keep = reader.pdf.readingPlace
-        reader.barInset = Frame.inset + (any ? Frame.header : 0)
-        reader.noInset()
-        pocketGone()
-        // the text that was at the header's line stays there, at the new inset, and the reader keeps that place
-        if let k = keep, abs(reader.barInset - was) > 0.5 { reader.keep(k) }
+        super.look()
     }
-    /// The system's strip under a bar (its scroll pocket, the band a toolbar gives the scroll view under it) kept clear
-    /// over the page's card, whose header is the frame's, as Papers keeps it under its cards' headers: AppKit sets it
-    /// again as the page scrolls, so it is cleared again then.
-    private var pocketWatched = false
-    func pocketGone() {
-        guard let sv = reader.pdf.scroller else { return }
-        for v in sv.subviews where String(describing: type(of: v)) == "NSScrollPocket" && v.alphaValue != 0 { v.alphaValue = 0 }
-        guard !pocketWatched else { return }
-        pocketWatched = true
-        sv.contentView.postsBoundsChangedNotifications = true
-        NotificationCenter.default.addObserver(forName: NSView.boundsDidChangeNotification, object: sv.contentView, queue: .main) { [weak self] _ in self?.pocketGone() }
-    }
-    /// The window's ground, the pages' own: the reader's ground behind the window's buttons too.
+    /// Before the page's inset is set: a document can change the window's title bar.
+    override func file(marks: Bool) { document(marks && !isPaper(url)) }
+
     func restyle() {
-        let ground = Look.ground(in: window.effectiveAppearance)
-        window.backgroundColor = ground
-        window.contentView?.layer?.backgroundColor = ground.cgColor
+        window.contentView?.layer?.backgroundColor = Look.ground(in: window.effectiveAppearance).cgColor
     }
 
-    /// The focusLog's watch: each line the time, the view now with the keys, then the calls from Proof's own code and
-    /// AppKit's that moved them (SwiftUI's own left out but for its focus).
     static func logKeys(of window: NSWindow) -> NSKeyValueObservation {
         let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Proof")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -289,82 +182,85 @@ final class ReaderWindow: NSObject, NSWindowDelegate {
         }
     }
 
-   // ---------- search: /, Cmd+F, the header's search ----------
-
-    /// /: the field opens in the page card's header (with the Search Button off too, put away after), the caret in it.
-    func askSearch() {
-        if model.searching { model.focusSearch?() } else { withAnimation(SidebarModel.glassMotion) { model.searching = true } }
-    }
-    /// The words typed in the field (Find.swift): searched a moment after the last key, so a long document is not
-    /// searched at every letter.
-    private var searching: DispatchWorkItem?, searched = ""
-    func typed(_ q: String) {
-        searching?.cancel()
-        let work = DispatchWorkItem { [weak self] in self?.search(q) }
-        searching = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
-    }
-    private func search(_ q: String) { searching?.cancel(); searching = nil; searched = q; reader.find(q) }
-    /// Return, ⇧Return and the field's arrows: the next or previous match, the words searched first if not yet.
-    func stepFind(_ by: Int) {
-        if model.query != searched { search(model.query); return }
-        if reader.pdf.matches.isEmpty { if reader.seeking == nil { NSSound.beep() }; return }   // none yet while it finds
-        reader.pdf.step(by)
-    }
-    /// Esc on the page, or the field's close: the search ended, its marks and its list cleared, the field put back into
-    /// its button.
-    func endSearch() {
-        searching?.cancel(); searching = nil; searched = ""
-        withAnimation(SidebarModel.glassMotion) { model.searching = false }; model.query = ""
-        reader.endFind()
-        if model.pane == .results { choosePane(Pane(rawValue: UserDefaults.standard.integer(forKey: "pane")) ?? .contents) }
-        reader.backToPage()
-    }
-
    // ---------- the window ----------
 
     func windowDidChangeEffectiveAppearance(_ n: Notification) { restyle() }
-    /// In full screen the page has the screen; the window's buttons and the menu bar come down when the pointer reaches the top.
     func window(_ w: NSWindow, willUseFullScreenPresentationOptions o: NSApplication.PresentationOptions = []) -> NSApplication.PresentationOptions {
         FullScreenBar.options
     }
     func windowWillClose(_ n: Notification) {
-        if let s = swiping { NSEvent.removeMonitor(s); swiping = nil }
-        if let s = escaping { NSEvent.removeMonitor(s); escaping = nil }
-        reader.stop(); onClose?()
+        close(); onClose?()
         document(false)
     }
 }
-
-/// Whether this Proof has the Chat: not the public one, compiled without its files at all.
-let proofHasChat = false
-/// A paper of Papers': a.bib of the PDF's name beside it, as Papers lays a paper's folder out (its window is the
-/// library's, not a document of its own).
-func isPaper(_ pdf: URL) -> Bool { FileManager.default.fileExists(atPath: pdf.deletingPathExtension().appendingPathExtension("bib").path) }
 
 // ---------- the app ----------
 
 final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     var readers: [String: ReaderWindow] = [:]
-    /// The window in front: what the menus act on.
     var front: ReaderWindow? { let w = NSApp.keyWindow ?? NSApp.mainWindow; return readers.values.first { $0.window === w } }
 
+    private func key(_ u: URL) -> String { (u.path as NSString).standardizingPath }
+    /// every window, each once (the table names a window by each of its PDFs)
+    var windows: [ReaderWindow] {
+        var seen = Set<ObjectIdentifier>()
+        return readers.values.sorted { $0.window.windowNumber < $1.window.windowNumber }.filter { seen.insert(ObjectIdentifier($0)).inserted }
+    }
+    /// the tabs' moves and the Window menu's tab items; a PDF moved between windows stays open
+    lazy var tabs = WindowTabs<ReaderWindow>(windows: { [unowned self] in self.windows }, open: { [unowned self] u, frame in
+        let w = self.window(for: u, opened: false)
+        w.window.setFrame(frame, display: true)
+        return w
+    })
+
+    /// The window showing the PDF at path, its tab brought forward; else the PDF opened, in a tab of the window last in
+    /// front or a window of its own.
     func reader(for path: String) -> ReaderWindow? {
         let url = URL(fileURLWithPath: (path as NSString).standardizingPath)
-        if let r = readers[url.path] { return r }
+        if let r = readers[url.path] { r.showTab(url); return r }
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        NSDocumentController.shared.noteNewRecentDocumentURL(url)   // File › Open Recent
+        if let r = tabs.joining {
+            r.addTab(url)
+            readers[url.path] = r
+            MainActor.assumeIsolated { ProofChat.opened(url) }
+            return r
+        }
+        return window(for: url)
+    }
+    /// A window of its own for a PDF, put in front; opened false for a PDF moved from another window, open already.
+    @discardableResult func window(for url: URL, opened: Bool = true) -> ReaderWindow {
         let r = ReaderWindow(url: url)
         readers[url.path] = r
-        NSDocumentController.shared.noteNewRecentDocumentURL(url)   // File › Open Recent
-        func key(_ u: URL) -> String { (u.path as NSString).standardizingPath }
         r.onClose = { [weak self, unowned r] in
-            self?.readers[key(r.url)] = nil
+            for u in r.model.tabs {
+                self?.readers[self?.key(u) ?? u.path] = nil
+                MainActor.assumeIsolated { ProofChat.closed(u) }
+            }
         }
-        r.onMoved = { [weak self, unowned r] old, new in self?.readers[key(old)] = nil; self?.readers[key(new)] = r }
+        r.onTabClosed = { [weak self] u in
+            self?.readers[self?.key(u) ?? u.path] = nil
+            MainActor.assumeIsolated { ProofChat.closed(u) }
+        }
+        r.onTabPut = { [weak self, unowned r] u in guard let self else { return }; self.readers[self.key(u)] = r }
+        r.model.tearOff = { [weak self, unowned r] urls, at in self?.tabs.tearOff(urls.map(\.standardizedFileURL), from: r, at: at) }
+        r.model.takeTabs = { [weak self, unowned r] urls, before in self?.tabs.take(urls.map(\.standardizedFileURL), into: r, before: before?.standardizedFileURL) }
+        r.onMoved = { [weak self, unowned r] old, new in
+            guard let self else { return }
+            self.readers[self.key(old)] = nil; self.readers[self.key(new)] = r
+        }
+        if opened { MainActor.assumeIsolated { ProofChat.opened(url) } }
         r.window.makeKeyAndOrderFront(nil)
         r.window.makeFirstResponder(r.reader.pdf)
         return r
     }
+
+    /* ---------- the Window menu's tab items (WindowTabs) ---------- */
+    @objc func closeTab(_ sender: Any?) { tabs.closeShown() }
+    @objc func showNextTab(_ sender: Any?) { tabs.step(1) }
+    @objc func showPreviousTab(_ sender: Any?) { tabs.step(-1) }
+    @objc func moveTabOut(_ sender: Any?) { tabs.moveOut() }
+    @objc func gatherWindows(_ sender: Any?) { tabs.merge() }
 
     /// A request, from the command line or another Proof: ["sync", pdf, line, tex], ["open", pdf], or ["cite", pdf,
     /// page, quoted (1 or 0), words…], a chat's citation lit on its page (ProofChat.swift).
@@ -380,12 +276,15 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
 
+    /* the public Proof's Chat is off until it is turned on in Settings › Chat: no agent runs unasked */
+    func applicationWillFinishLaunching(_ n: Notification) { UserDefaults.standard.register(defaults: [ChatSwitch.key: false]) }
+
     func applicationDidFinishLaunching(_ n: Notification) {
-        NSWindow.allowsAutomaticWindowTabbing = false   // no window tabs, as Slides: macOS's default, tabs in full screen, put a second window's tab bar over the header
-        Appearance.apply()   // the appearance Settings chose, before any window
-        BuildStore.clean()   // the builds kept for the diff, of PDFs unopened 30 days (Diff.swift)
-        Updates.shared.start()   // a newer Proof on GitHub, at most once a day (Update.swift)
-        // Settings' Rounded corners followed in every window as it changes
+        NSWindow.allowsAutomaticWindowTabbing = false   // macOS's default, tabs in full screen, puts a second window's tab bar over the header
+        Appearance.apply()
+        ProofChat.clean()
+        BuildStore.clean()
+        Updates.shared.start()
         var rounded = PageCorners.radius
         NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             guard PageCorners.radius != rounded else { return }
@@ -393,15 +292,12 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             self?.readers.values.forEach { $0.reader.cornersChanged() }
         }
         MainActor.assumeIsolated { menus() }
-        // Click with keyboard: f in the page or the sidebar, ⌥F anywhere; the PDF's links added, and the mentions with
-        // no link the marks found
         MainActor.assumeIsolated {
-            Hints.shared.tone = { NSColor(srgbRed: 0x6f / 255.0, green: 0x86 / 255.0, blue: 0xdd / 255.0, alpha: 1) }
             Hints.shared.windowSources = [{ [weak self] w in
                 guard let r = self?.readers.values.first(where: { $0.window === w })?.reader else { return [] }
                 return r.pdf.linkTargets() + r.mentionTargets()
             }]
-            Hints.shared.bareKey = { VimKeys.on }   // bare f is a Vim key too; ⌥F stays
+            Hints.shared.bareKey = { VimKeys.on }
             Hints.shared.install()
         }
         DistributedNotificationCenter.default().addObserver(forName: syncNote, object: nil, queue: .main) { [weak self] note in
@@ -419,109 +315,43 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
    // ---------- the menus' actions, in the menus' order ----------
 
-    /// Cmd+,: the Settings window, the Capsule Mac apps' (Settings.swift).
     @objc func showSettings(_ sender: Any?) { MainActor.assumeIsolated { ProofSettings.show() } }
     @objc func showHelp(_ sender: Any?) {
         if let readme = Bundle.main.url(forResource: "README", withExtension: "md") { NSWorkspace.shared.open(readme) }
     }
-    @objc func toggleTwoPages(_ sender: Any?) {
-        UserDefaults.standard.set(!Reader.twoPages, forKey: "twoPages")
-        readers.values.forEach { $0.reader.showTwoPages() }
-    }
-    @objc func toggleVimKeys(_ sender: Any?) { UserDefaults.standard.set(!VimKeys.on, forKey: "vimKeys") }
-    @objc func toggleMentionMarks(_ sender: Any?) { UserDefaults.standard.set(!Signs.marking, forKey: "markMentions") }
     @objc func openDocument(_ sender: Any?) {
         let panel = NSOpenPanel(); panel.allowedContentTypes = [.pdf]
         if panel.runModal() == .OK, let u = panel.url { _ = reader(for: u.path) }
     }
-    /// Cmd+P: the PDF to the Mac's own print panel, as PDFKit prints it.
-    @objc func printDocument(_ sender: Any?) { front?.reader.pdf.print(with: NSPrintInfo.shared, autoRotate: true) }
     @objc func findMenu(_ sender: Any?) { front?.askSearch() }
-    @objc func findNext(_ sender: Any?) { front?.reader.pdf.step(1) }
-    @objc func findPrevious(_ sender: Any?) { front?.reader.pdf.step(-1) }
+    @objc func findNext(_ sender: Any?) { front?.findNext() }
+    @objc func findPrevious(_ sender: Any?) { front?.findPrevious() }
     @objc func toggleContents(_ sender: Any?) { front?.toggleContents() }
-    /// The Proof menu: the frame's, and in the public Proof Check for Updates… after About, where Apple puts it (Update.swift)
+    /// Check for Updates… after About, where Apple puts it.
     private func proofMenu(_ m: [AppCommands.Entry]) -> [AppCommands.Entry] {
         var m = m
         m.insert(.command(.init(id: "app.updates", title: "Check for Updates…", action: "checkForUpdates:")), at: 1)
         return m
     }
     @objc func checkForUpdates(_ sender: Any?) { Task { await Updates.shared.check(byHand: true) } }
-    @objc func showPages(_ sender: Any?) { front?.showPane(.pages) }
-    @objc func showContents(_ sender: Any?) { front?.showPane(.contents) }
-    @objc func showMarks(_ sender: Any?) { front?.showPane(.marks) }
-    @objc func showChat(_ sender: Any?) { guard proofHasChat, let r = front, r.model.canMark else { return }; r.showPane(.chat) }
-    /// Tools › Annotate, Preview's items and keys: the selection marked in the colour used last; Note opens its note.
-    @objc func highlightText(_ sender: Any?) { front?.reader.markSelection(.highlight) }
-    @objc func underlineText(_ sender: Any?) { front?.reader.markSelection(.underline) }
-    @objc func addNote(_ sender: Any?) { guard let r = front?.reader else { return }; r.markSelection(r.bar.kind.subtype, note: true) }
-    /// ⇧⌘A: the tools' rail expanded or folded.
-    @objc func toggleMarkup(_ sender: Any?) { guard let r = front, r.model.canMark else { return }; r.model.toggleRail() }
-    /// Tools › Annotate › a tool: chosen (the rail expanded to show it), or put away when chosen already.
-    @objc func pickTool(_ sender: NSMenuItem) {
-        guard let r = front, Tool.allCases.indices.contains(sender.tag) else { return }
-        let t = Tool.allCases[sender.tag]
-        if !r.model.railOpen { r.model.railOpen = true }
-        r.reader.setTool(r.model.tool == t ? nil : t)
-    }
-    /// The zoom: the diff's two sides while it shows (Diff.swift), else the page. Delete Mark, ⌘⌫ as the Capsule apps'
-    /// Move to Trash, in the front window (Reader.deleteMarkCommand).
-    @objc func deleteMark(_ sender: Any?) { front?.reader.deleteMarkCommand() }
-    @objc func zoomIn(_ sender: Any?) { guard let r = front?.reader else { return }; if r.diffShown { r.diff?.zoom(1.25) } else { r.pdf.zoom(in: true) } }
-    @objc func zoomOut(_ sender: Any?) { guard let r = front?.reader else { return }; if r.diffShown { r.diff?.zoom(1 / 1.25) } else { r.pdf.zoom(in: false) } }
-    @objc func fitWidth(_ sender: Any?) { guard let r = front?.reader else { return }; if r.diffShown { r.diff?.zoom(nil) } else { r.pdf.fitWidth() } }
-    /// ⌘D: what the last build changed, the build before and this one at once (Diff.swift), or the page again.
+    @objc func showChat(_ sender: Any?) { guard proofChatOn, let r = front, r.model.canMark else { return }; r.showPane(.chat) }
     @objc func toggleDiff(_ sender: Any?) { front?.reader.toggleDiff() }
-    @objc func wholePage(_ sender: Any?) { front?.reader.pdf.wholePage() }
-    @objc func darkPage(_ sender: Any?) { front?.reader.toggleInvert() }
-    /// View > Sidebar Button, Zoom Buttons, Search Button: each shown or not, in every window, remembered.
-    @objc func toggleButton(_ sender: NSMenuItem) {
-        guard Self.buttons.indices.contains(sender.tag) else { return }
-        let key = Self.buttons[sender.tag].key
-        UserDefaults.standard.set(!ReaderWindow.shows(key), forKey: key)
-        readers.values.forEach { $0.look() }
-    }
-    @objc func goBack(_ sender: Any?) { front?.reader.pdf.jump(back: true) }
-    @objc func goForward(_ sender: Any?) { front?.reader.pdf.jump(back: false) }
-    @objc func firstPage(_ sender: Any?) { guard let v = front?.reader.pdf else { return }; v.markJump(); v.scrollToEnd(false) }
-    @objc func lastPage(_ sender: Any?) { guard let v = front?.reader.pdf else { return }; v.markJump(); v.scrollToEnd(true) }
-    /// Opt+Cmd+G: a page by its number, asked in a sheet on the window.
-    @objc func goToPage(_ sender: Any?) {
-        guard let r = front, let d = r.reader.pdf.document else { return }
-        let ask = NSAlert(); ask.messageText = String(localized: "Go to Page")
-        ask.informativeText = String(localized: "1 to \(d.pageCount)", comment: "Go to Page: the page numbers there are")
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 120, height: 24))
-        field.stringValue = r.reader.pdf.shownPage.map { String($0.0) } ?? ""
-        ask.accessoryView = field; ask.addButton(withTitle: String(localized: "Go", comment: "Go to Page: the button")); ask.addButton(withTitle: String(localized: "Cancel"))
-        ask.window.initialFirstResponder = field
-        ask.beginSheetModal(for: r.window) { answer in
-            if answer == .alertFirstButtonReturn, let n = Int(field.stringValue.trimmingCharacters(in: .whitespaces)) { r.reader.pdf.goToPage(n) }
-            r.window.makeFirstResponder(r.reader.pdf)
-        }
-    }
-    /// The toggles checked as they are; the sidebar's item titled Show or Hide as the sidebar is (Preview's).
+    /// The sidebar's item titled Show or Hide, as Preview's.
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        if item.action == #selector(deleteMark(_:)) { return front?.reader.pickedMark != nil || (NSApp.keyWindow?.firstResponder as? NSTextView)?.isEditable == true }
-        if item.action == #selector(toggleTwoPages(_:)) { item.state = Reader.twoPages ? .on : .off }
-        if item.action == #selector(toggleVimKeys(_:)) { item.state = VimKeys.on ? .on : .off }
-        if item.action == #selector(toggleMentionMarks(_:)) { item.state = Signs.marking ? .on : .off }
-        if item.action == #selector(toggleButton(_:)), Self.buttons.indices.contains(item.tag) { item.state = ReaderWindow.shows(Self.buttons[item.tag].key) ? .on : .off }
+        if let ok = tabs.validate(item) { return ok }
         if item.action == #selector(toggleContents(_:)), let r = front { item.title = r.sidebarShown ? String(localized: "Hide Sidebar") : String(localized: "Show Sidebar") }
-        if item.action == #selector(toggleDiff(_:)) { item.title = front?.reader.diffShown == true ? String(localized: "Hide Diff") : String(localized: "Show Diff") }
-        if item.action == #selector(toggleMarkup(_:)) {
-            item.title = front?.model.railOpen == true ? String(localized: "Hide Markup Tools") : String(localized: "Show Markup Tools")
-            return front?.model.canMark == true
+        if item.action == #selector(toggleDiff(_:)) {
+            item.title = front?.reader.diffShown == true ? String(localized: "Hide Diff") : String(localized: "Show Diff")
+            return front?.model.canMark == false
         }
-        if item.action == #selector(pickTool(_:)) {
-            item.state = Tool.allCases.indices.contains(item.tag) && front?.model.tool == Tool.allCases[item.tag] ? .on : .off
-            return front?.model.canMark == true
+        if item.action == #selector(showChat(_:)) {
+            item.isHidden = !proofChatOn
+            return proofChatOn && front?.model.canMark == true
         }
         return true
     }
 
-    /// The menu bar, made from the Mac apps' registry, so that the palette offers every item and tools/commands.sh
-    /// checks the keys: each command once, by id, with its title, key and action, the items and their keys as they
-    /// were, but ⌘P: the palette's, as in every Capsule app, and Print on ⇧⌘P, the two swapped.
+    /// ⌘P is the palette's in every Capsule app, so Print is on ⇧⌘P.
     @MainActor func menus() {
         func c(_ id: String, _ title: LocalizedStringResource, _ action: String, _ key: String = "", _ mods: NSEvent.ModifierFlags = .command,
                tag: Int = 0) -> AppCommands.Entry {
@@ -531,73 +361,52 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let sidebarKey = NSMenuItem(title: String(localized: "Hide Sidebar"), action: #selector(toggleContents(_:)), keyEquivalent: "s")
         sidebarKey.keyEquivalentModifierMask = [.control, .command]; sidebarKey.isHidden = true; sidebarKey.allowsKeyEquivalentWhenHidden = true
         // the arrows as a menu's keys (Previous and Next Page, Preview's Up and Down)
-        let up = String(Character(UnicodeScalar(NSUpArrowFunctionKey)!)), down = String(Character(UnicodeScalar(NSDownArrowFunctionKey)!))
+        let r = Dictionary(uniqueKeysWithValues: ReaderCommandList.make(front: { [weak self] in self?.front }, allKeys: true, liveMenus: true).map { ($0.id, $0) })
+        func rc(_ id: String) -> AppCommands.Entry { .command(r[id]!) }
         let made = AppCommands.shared.menuBar([
             ("Proof", proofMenu(AppCommands.appMenu("Proof"))),
-            ("File", [c("file.open", "Open…", "openDocument:", "o"), .item(RecentMenu.shared.item), c("file.close", "Close", "performClose:", "w"), .separator,
-                      c("file.print", "Print…", "printDocument:", "p", [.shift, .command])]),
-            // Edit: copying what is selected and finding, with the Mac's keys (copy: and selectAll: are PDFKit's own;
-            // undo, the window's: a mark made or taken away)
+            ("File", [c("file.open", "Open…", "openDocument:", "o"), .item(RecentMenu.shared.item), WindowTabs<ReaderWindow>.close, .separator,
+                      rc("file.print")]),
+            // copy: and selectAll: are PDFKit's own
             ("Edit", [c("edit.undo", "Undo", "undo:", "z"), c("edit.redo", "Redo", "redo:", "z", [.shift, .command]), .separator,
                       c("edit.copy", "Copy", "copy:", "c"), c("edit.selectAll", "Select All", "selectAll:", "a"), .separator,
-                      c("edit.deleteMark", "Delete Mark", "deleteMark:", "\u{8}"), .separator,
+                      rc("edit.deleteMark"), .separator,
                       c("edit.find", "Find…", "findMenu:", "f"), c("edit.findNext", "Find Next", "findNext:", "g"),
                       c("edit.findPrevious", "Find Previous", "findPrevious:", "g", [.shift, .command])]),
-            // View: every key of the page's a menu item too, for a hand without them; the sidebar's three as Preview's
-            // View menu has them: Hide or Show Sidebar Opt+Cmd+1, Thumbnails Opt+Cmd+2, Table of Contents Opt+Cmd+3
+            // the sidebar's three as Preview's View menu has them
             ("View", [AppCommands.paletteItem, .separator,
                       c("view.sidebar", "Hide Sidebar", "toggleContents:", "1", [.option, .command]), .item(sidebarKey),
-                      c("view.thumbnails", "Thumbnails", "showPages:", "2", [.option, .command]),
-                      c("view.contents", "Table of Contents", "showContents:", "3", [.option, .command]),
-                      c("view.marks", "Highlights and Notes", "showMarks:", "4", [.option, .command])]
-                     + (proofHasChat ? [c("view.chat", "Chat", "showChat:", "5", [.option, .command])] : [])   // none in the public Proof
-                     + [c("view.markup", "Show Markup Tools", "toggleMarkup:", "a", [.shift, .command]),   // Preview's key for its Markup toolbar
+                      rc("view.thumbnails"), rc("view.contents"), rc("view.marks")]
+                     + (proofHasChat ? [c("view.chat", "Chat", "showChat:", "5", [.option, .command])] : [])
+                     + [rc("view.markup"),
                       c("view.diff", "Show Diff", "toggleDiff:", "d"),   // Capsule Slides' ⌘D, the word Diff as there
                       .separator,
-                      c("view.zoomIn", "Zoom In", "zoomIn:", "="), c("view.zoomOut", "Zoom Out", "zoomOut:", "-"),
-                      c("view.fitWidth", "Fit Width", "fitWidth:", "0"), c("view.wholePage", "Whole Page", "wholePage:"),
+                      rc("view.zoomIn"), rc("view.zoomOut"), rc("view.fitWidth"), rc("view.wholePage"),
                       .separator,
-                      c("view.darkPage", "Dark Page", "darkPage:"), .command(Hints.command),
+                      rc("view.darkPage"), .command(AppCommands.hintsCommand),
                       .separator,
-                      // Settings' switches a click away, and two pages side by side
-                      c("view.twoPages", "Two Pages", "toggleTwoPages:"),
-                      c("view.vimKeys", "Vim Keys", "toggleVimKeys:"), c("view.markMentions", "Mark Links and References", "toggleMentionMarks:"),
-                      .separator]
-                      + Self.buttons.enumerated().map { i, b in c("view.\(b.key)", b.title, "toggleButton:", tag: i) }
-                      + [c("view.fullScreen", "Enter Full Screen", "toggleFullScreen:", "f", [.control, .command])]),
-            // Go: moving through the document, Safari's and Preview's keys
-            ("Go", [c("go.back", "Back", "goBack:", "["), c("go.forward", "Forward", "goForward:", "]"), .separator,
-                    c("go.previousPage", "Previous Page", "goToPreviousPage:", up, [.option]), c("go.nextPage", "Next Page", "goToNextPage:", down, [.option]),   // PDFKit's own
-                    c("go.firstPage", "First Page", "firstPage:"), c("go.lastPage", "Last Page", "lastPage:"),
-                    c("go.page", "Go to Page…", "goToPage:", "g", [.option, .command])]),
-            // Tools › Annotate: marking the selection, Preview's items and keys, then the rail's tools (Tools.swift),
-            // each a toggle
-            ("Tools", [.submenu("Annotate", [
-                c("annotate.highlight", "Highlight Text", "highlightText:", "h", [.control, .command]),
-                c("annotate.underline", "Underline Text", "underlineText:", "u", [.control, .command]), .separator,
-                c("annotate.note", "Note", "addNote:", "n", [.control, .command]), .separator]
-                + Tool.allCases.enumerated().map { i, t in c("tool.\(t.rawValue)", t.title, "pickTool:", tag: i) }),
-                       .separator,
-                       // the page turned, Preview's items and keys
-                       c("tools.rotateLeft", "Rotate Left", "rotateLeft:", "l"), c("tools.rotateRight", "Rotate Right", "rotateRight:", "r")]),
-            ("Window", [c("window.minimize", "Minimize", "performMiniaturize:", "m"), c("window.zoom", "Zoom", "performZoom:"), .separator,
-                        c("window.front", "Bring All to Front", "arrangeInFront:")]),
-            // Help: its search finds any menu's command; Proof Help, the README (keys, the editor's setup)
+                      rc("view.vimKeys"), rc("view.markMentions"),
+                      .separator,
+                      c("view.fullScreen", "Enter Full Screen", "toggleFullScreen:", "f", [.control, .command])]),
+            ("Go", [rc("go.back"), rc("go.forward"), .separator,
+                    rc("go.previousPage"), rc("go.nextPage"), rc("go.firstPage"), rc("go.lastPage"), rc("go.page")]),
+            ("Tools", [.submenu("Annotate", [rc("annotate.highlight"), rc("annotate.underline"), .separator, rc("annotate.note"), .separator]
+                                            + Tool.allCases.map { rc("tool.\($0.rawValue)") }),
+                       .separator, rc("tools.rotateLeft"), rc("tools.rotateRight")]),
+            ("Window", AppCommands.windowStart + [.separator] + WindowTabs<ReaderWindow>.menu + [.separator, AppCommands.bringAllToFront]),
             ("Help", [c("help.proof", "Proof Help", "showHelp:", "?")]),
         ])
         NSApp.mainMenu = made.bar
         NSApp.windowsMenu = made.menus["Window"]
         NSApp.helpMenu = made.menus["Help"]
-        AppCommands.shared.answerCheck()   // --commands: the registry and its problems printed, then exit (tools/commands.sh)
+        Frame.setUpKeys()
+        AppCommands.shared.answerCheck()   // --commands: the registry and its problems printed, then exit
     }
-    /// The header's buttons View shows or hides, by the setting each is kept under; a menu item's tag is its place here.
-    static let buttons: [(key: String, title: LocalizedStringResource)] = [("sidebarButton", "Sidebar Button"), ("zoomButtons", "Zoom Buttons"), ("searchButton", "Search Button")]
 }
 
 // ---------- the command line: hand the request to the running Proof, or start one with it ----------
 
-/// The program's start, as Swift asks of a program in more than one file (Hints.swift beside this one): the code that
-/// was this file's top level, unchanged.
+/// The program's start, as Swift asks of a program in more than one file.
 @main enum ProofMain {
     static func main() {
         let args = Array(CommandLine.arguments.dropFirst())
@@ -637,8 +446,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
 
 
-/// File › Open Recent: the PDFs Proof opened, newest first, as the Mac keeps them (NSDocumentController's list, which a
-/// PDF opened through its document adds itself to, and Proof adds each one it reads); Clear Menu at the foot.
+/// NSDocumentController's list, which a PDF opened through its document adds itself to.
 @MainActor final class RecentMenu: NSObject, NSMenuDelegate {
     static let shared = RecentMenu()
     lazy var item: NSMenuItem = {

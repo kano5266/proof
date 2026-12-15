@@ -1,30 +1,18 @@
-// Selected: what the tools drew (a sticky note, a text, a drawing, a shape), picked by a click, then moved, resized,
-// put in another colour or taken away. Decided 2026-12-01: a click selects, selecting before editing, as Preview, PDF
-// Expert and Skim do; its bar holds only what may change after it is made: a shape's kind and width are never changed
-// afterwards. A press on it and a drag moves it at once; its handles resize it (a rectangle or an oval both ways, a
-// drawing from its corners, a text's width from its sides, an arrow or a line by its ends; a sticky note only moves);
-// the arrows move it a point, with Shift ten; Delete takes it away, Return opens its note (a double-click a text's or a
-// sticky note's), Esc or a click elsewhere puts it down. Each move, resize or change is a step of the undo. A highlight
-// or an underline belongs to its text: a click still opens its note. Said 2026-12-02: a shape or a drawing is picked
-// with its bar, when made, clicked or moved (a line drawn needs no note: its note is the bar's); a sticky note has its
-// popover instead, never a bar; a text is typed with its bar. And later that day: a highlight or an underline clicked
-// shows the same bar, its note being rare; one with a note, of any kind, shows its popover alone (the bar and the
-// popover do the same, one with the note's field: never both at once); a click away from the picked one only puts it
-// down, whatever tool is chosen, and it is dragged whatever tool is chosen; a drawing is picked only a moment after the
-// pen lifts, as more strokes may follow.
+// what the tools drew, picked by a click before it is edited, as Preview, PDF Expert and Skim do. Its bar holds only
+// what may change after it is made: a shape's kind and width never change. A mark with a note, of any kind, shows its
+// popover alone, never its bar as well; a sticky note always.
 import AppKit
 import PDFKit
 import SwiftUI
+import ProofCore
 
-/// Where a press takes the picked one: its body (a move), a handle (a resize), or an end of an arrow or a line.
 enum Grip: Equatable {
     case body
     case handle(left: Bool, right: Bool, bottom: Bool, top: Bool)   // the edges it moves, in the page's space (y up)
     case start, end
 }
 
-/// What can be put back: an annotation's place and shape (its bounds, a line's ends, a drawing's paths and line width,
-/// a text's size).
+/// what an undo puts back
 struct Geometry {
     var bounds: CGRect, start: CGPoint, end: CGPoint, paths: [NSBezierPath], font: NSFont?, width: CGFloat?
     init(_ a: PDFAnnotation) {
@@ -46,8 +34,6 @@ struct Geometry {
 extension Reader {
    // ---------- picking ----------
 
-    /// Picked: its outline and handles, and its bar unless its popover is to open instead (a sticky note's); its row
-    /// chosen in the marks list, if it is shown.
     func pick(_ a: PDFAnnotation, on page: PDFPage, bar: Bool = true) {
         pickedMark = (a, page)
         if sidebarOpen(), contents.mode == .marks { contents.marks.choose(a) }
@@ -56,51 +42,44 @@ extension Reader {
         signs.redraw()
         if bar { showPickBar() } else { pickBar.show(false) }
     }
-    /// One's popover opened on it, picked with no bar: a sticky note's is all it has; another's is its bar with the note.
+    /// picked with no bar: a sticky note's popover is all it has; another's is its bar with the note
     func openPicked(_ a: PDFAnnotation, on page: PDFPage) {
         pick(a, on: page, bar: false)
         openNote(a, on: page)
     }
-    /// A mark chosen in the marks list (a click, the arrows, j, k): the page gone to it and the mark picked there, its
-    /// bar out (a sticky note's outline alone), the keys left in the list, as Notes shows the note an arrow chose; the
-    /// whole going through the list one back jump (browseList), so Ctrl-o returns to where it began.
+    /// chosen in the marks list: the keys left in the list, as Notes shows the note an arrow chose; the whole going
+    /// through the list one back jump (browseList), so Ctrl-o returns to where it began
     func browse(to a: PDFAnnotation, on page: PDFPage) {
         closeNote(); endTyping()
         let at = Marks.lines(a).first ?? Drawn.shown(a)
         browseList { [weak self] in self?.pdf.reveal(at, on: page) }
         pick(a, on: page, bar: a.type != "Text")
     }
-    /// Return or a double-click on a row: into the page, the keys there and the mark shown as a click on it shows it
-    /// (its popover when it has a note).
+    /// Return or a double-click on a row: the keys to the page, the mark shown as a click on it shows it
     func enter(_ a: PDFAnnotation, on page: PDFPage) {
         if pickedMark?.0 !== a { browse(to: a, on: page) }
         backToPage()
         present(a, on: page)
     }
-    /// Delete in the marks list, or Delete Mark (⌘⌫): the chosen mark taken away, a step of the undo; in the list the
-    /// next row then chosen, as the Finder's list goes on.
+    /// in the list the next row then chosen, as the Finder's list goes on
     func deleteChosen() {
         let list = contents.marks, row = list.selectedRow, inList = view.window?.firstResponder === list
         deletePicked()
         if inList, row >= 0 { list.chooseRow(near: row) }
     }
-    /// Delete Mark: the chosen mark, on the page or in the list, taken away; while words are typed, the keys are theirs
-    /// (delete to the line's start), as Papers' are.
+    /// ⌘⌫, as the Capsule apps' Move to Trash; while words are typed, the keys are theirs, as Papers' are
     func deleteMarkCommand() {
         if let editor = view.window?.firstResponder as? NSTextView, editor.isEditable { editor.deleteToBeginningOfLine(nil); return }
         deleteChosen()
     }
-    /// One opened (a double-click, Return): a text's words to type, the rest's popover.
     func openMark(_ a: PDFAnnotation, on page: PDFPage) {
         if a.type == "FreeText" { typeText(a, on: page) } else { openPicked(a, on: page) }
     }
-    /// One shown as it is chosen: its popover alone when it has a note (a sticky note always), else its bar.
     func present(_ a: PDFAnnotation, on page: PDFPage) {
         if a.type == "Text" || (a.type != "FreeText" && Marks.hasNote(a)) { openPicked(a, on: page) } else { pick(a, on: page) }
     }
-    /// The mark whose popover is open, and its page.
-    var noteMark: (PDFAnnotation, PDFPage)? { (notePopover?.contentViewController as? NoteEditor).map { ($0.mark, $0.page) } }
-    /// Whether a press falls on the mark whose popover is open: then the popover is not closed by it.
+    var noteMark: (PDFAnnotation, PDFPage)? { (notePopover?.contentViewController as? MarkNoteEditor).map { ($0.mark, $0.page) } }
+    /// then the popover is not closed by it: a note dragged with its popover shown, the popover away meanwhile
     func pressOnOpenNote(_ e: NSEvent?) -> Bool {
         guard let e, e.type == .leftMouseDown, e.window === pdf.window, notePopover?.isShown == true, let (a, page) = noteMark else { return false }
         let p = pdf.convert(e.locationInWindow, from: nil)
@@ -109,8 +88,7 @@ extension Reader {
         if Drawn.isDrawn(a) { if case .mark(let m, _) = target(at: p) { return m === a }; return false }
         return Marks.lines(a).contains { $0.insetBy(dx: -1, dy: -1).contains(at) }
     }
-    /// A popover's watch, as a transient popover's but letting the press through: a press outside it closes it, one on
-    /// its mark leaves it.
+    /// as a transient popover's watch but letting the press through: a press outside it closes it, one on its mark leaves it
     func watchNote(_ pop: NSPopover) {
         if let (_, m) = noteWatch { NSEvent.removeMonitor(m) }
         let m = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self, weak pop] e in
@@ -128,10 +106,8 @@ extension Reader {
         signs.redraw()
     }
 
-    /// What a point of the view means for the marks (docs/PROOF-POINTER.md): the one answer the press, the cursor and
-    /// the note bubble read. The selected mark's handle; a mark the tools drew, where it is drawn (Drawn.taken), the
-    /// pen's only the selected one, since the pen writes across the rest; else the page's (its text, a link, a
-    /// highlight, a shape's inside, nothing).
+    /// The one answer the press, the cursor and the note bubble read (docs/PROOF-POINTER.md). With the pen only the
+    /// selected mark, since the pen writes across the rest.
     enum Target { case handle(PDFAnnotation, PDFPage, Grip), mark(PDFAnnotation, PDFPage), page }
     func target(at p: NSPoint) -> Target {
         guard canMark, let page = pdf.page(for: p, nearest: false) else { return .page }
@@ -143,8 +119,7 @@ extension Reader {
         guard pdf.tool != .draw, let a = page.annotations.reversed().first(where: { Drawn.taken($0, at, scale: k) }) else { return .page }
         return .mark(a, page)
     }
-    /// The cursor where a press takes a mark: a handle's resize, the open hand on a mark; nil on the page (the tool's
-    /// or PDFKit's).
+    /// nil on the page: the tool's or PDFKit's
     func markCursor(at p: NSPoint) -> NSCursor? {
         switch target(at: p) {
         case .handle(_, _, let g): return Self.cursor(for: g)
@@ -152,8 +127,7 @@ extension Reader {
         case .page: return nil
         }
     }
-    /// A handle's cursor: the system's resize for the edges it moves (the page's top is the screen's), the crosshair on
-    /// a line's end.
+    /// the page's top is the screen's
     static func cursor(for g: Grip) -> NSCursor {
         switch g {
         case .body: return .openHand
@@ -164,10 +138,8 @@ extension Reader {
         }
     }
 
-    /// A press on the page, before the tools, by what it falls on (target): a handle resizes; a mark is picked and
-    /// follows the mouse until let go (a double-click types in a text or opens a sticky note; a click on the picked
-    /// text types in it); the page's puts down what is picked, typed or open, the press then going on to the page with
-    /// no tool and doing nothing more with one (a click away only ends a selection). True when taken.
+    /// before the tools; a press on the page puts down what is picked, typed or open, then goes on to the page with no
+    /// tool and does nothing more with one. True when taken.
     func pickDown(_ e: NSEvent) -> Bool {
         let p = pdf.convert(e.locationInWindow, from: nil), tool = pdf.tool
         browsingList = false   // the page used: the next going through a list begins its own back jump
@@ -196,19 +168,18 @@ extension Reader {
         return true
     }
 
-    /// A key while one is picked: the arrows move it (Shift: ten points), Delete takes it away, Return opens its note,
-    /// Esc puts it down. Any other key is the page's, as before.
+    /// any other key is the page's
     func pickKey(_ e: NSEvent) -> Bool {
         guard let (a, page) = pickedMark else { return false }
         let mods = e.modifierFlags.intersection([.command, .control, .option])
-        guard mods.isEmpty, let k = e.charactersIgnoringModifiers?.unicodeScalars.first else { return false }
+        guard let k = e.charactersIgnoringModifiers?.unicodeScalars.first, mods.isEmpty || mods == .command && (k == "\u{7f}" || k == "\u{8}") else { return false }
         let step: CGFloat = e.modifierFlags.contains(.shift) ? 10 : 1
         switch Int(k.value) {
         case NSLeftArrowFunctionKey: nudge(a, on: page, dx: -step, dy: 0)
         case NSRightArrowFunctionKey: nudge(a, on: page, dx: step, dy: 0)
         case NSUpArrowFunctionKey: nudge(a, on: page, dx: 0, dy: step)
         case NSDownArrowFunctionKey: nudge(a, on: page, dx: 0, dy: -step)
-        case 0x7f, NSDeleteFunctionKey: deletePicked()
+        case 0x7f, 0x08, NSDeleteFunctionKey: deletePicked()
         case 0x0d, 0x03: openMark(a, on: page)
         case 0x1b: unpick()
         default: return false
@@ -218,8 +189,7 @@ extension Reader {
 
    // ---------- moving and resizing ----------
 
-    /// The handles of a picked one, in the page's points, with what each moves: a rectangle and an oval eight, a
-    /// drawing its four corners, a text its two sides, an arrow or a line its ends; a sticky note none.
+    /// in the page's points
     func handles(of a: PDFAnnotation) -> [(CGPoint, Grip)] {
         let r = Drawn.shown(a), b = a.bounds   // a box's handles on what is drawn; a line's ends from its box
         func h(_ l: Bool, _ ri: Bool, _ b: Bool, _ t: Bool) -> Grip { .handle(left: l, right: ri, bottom: b, top: t) }
@@ -235,7 +205,6 @@ extension Reader {
         default: return []
         }
     }
-    /// What a point of the page takes hold of: a handle within 6 points on the screen, else the body where it is drawn.
     fileprivate func grip(at p: CGPoint, of a: PDFAnnotation) -> Grip? {
         let reach = 6 / max(pdf.scaleFactor, 0.01)
         if let near = handles(of: a).min(by: { hypot($0.0.x - p.x, $0.0.y - p.y) < hypot($1.0.x - p.x, $1.0.y - p.y) }),
@@ -243,9 +212,7 @@ extension Reader {
         return Drawn.taken(a, p, scale: pdf.scaleFactor) ? .body : nil
     }
 
-    /// The mouse followed until let go, the picked one changed as it goes, as Preview moves a shape: its bar away
-    /// meanwhile, back where it lands (a sticky note's popover instead). A press with no drag on a text's body types in
-    /// it when asked (opens).
+    /// as Preview moves a shape: its bar away meanwhile, back where it lands
     fileprivate func follow(_ e: NSEvent, _ a: PDFAnnotation, on page: PDFPage, _ g: Grip, opens: Bool = false) {
         let was = Geometry(a), start = pdf.convert(pdf.convert(e.locationInWindow, from: nil), to: page)
         let keep = notePopover?.isShown == true && noteMark?.0 === a   // its popover open: away while it moves, back after
@@ -265,9 +232,7 @@ extension Reader {
         if !moved, opens, g == .body, a.type == "FreeText" { typeText(a, on: page, at: e.locationInWindow); return }
         if typing?.mark === a { showPickBar() } else { present(a, on: page) }
     }
-    /// The change a drag of (dx, dy) makes from where it began: the body moved; a handle's edges moved, kept at least 4
-    /// points apart (Shift keeps a corner's proportions); a drawing's paths scaled with its box; a text's words wrapped
-    /// to its new width; a line's end moved, its box grown round both ends.
+    /// from where the drag began
     func reshape(_ a: PDFAnnotation, _ g: Grip, dx: CGFloat, dy: CGFloat, from was: Geometry, keep: Bool) {
         let r = was.bounds
         switch g {
@@ -312,15 +277,12 @@ extension Reader {
             a.bounds = box
         }
     }
-    /// The arrows' step, a move of its own.
     private func nudge(_ a: PDFAnnotation, on page: PDFPage, dx: CGFloat, dy: CGFloat) {
         guard Drawn.isDrawn(a) else { return }   // a highlight or an underline belongs to its text
         let was = Geometry(a)
         a.bounds = a.bounds.offsetBy(dx: dx, dy: dy)
         changed(a, on: page, from: was, name: String(localized: "Move", comment: "Undo action name: a mark moved on the page"))
     }
-    /// A change done: a step of the undo, which puts the old geometry back (and its own undo the new), the page, the
-    /// list and the file told.
     func changed(_ a: PDFAnnotation, on page: PDFPage, from was: Geometry, name: String) {
         let now = Geometry(a)
         a.modificationDate = Date()
@@ -350,12 +312,9 @@ extension Reader {
         positionPickBar(coming: true)
         pickBar.show(true)
     }
-    /// When it comes, by the one rule of a bar over a mark (wordsBar): a highlight's or an underline's at the end of
-    /// its words nearer the pointer, any other's at the end of what is drawn (Drawn.shown) nearer it, its start the top
-    /// left and its end the bottom right, beside it and never over it. After that it keeps its place from the box's top
-    /// left, following the box as the page scrolls or zooms, so a change made from it (Smaller shrinking the box, a
-    /// face) or typing never moves its buttons from under the pointer; placed again only where the box would cover it
-    /// or it would leave the window.
+    /// Coming, by the one rule of a bar over a mark (wordsBar). After that it keeps its place from the box's top left,
+    /// so a change made from it or typing never moves its buttons from under the pointer; placed again only where the
+    /// box would cover it or it would leave the window.
     func positionPickBar(coming: Bool = false) {
         placeTyping()
         guard coming || pickBar.isShown, let (a, page) = pickedMark else { return }
@@ -371,9 +330,8 @@ extension Reader {
             let f = view.convert(pdf.convert(first, from: page), from: pdf), l = view.convert(pdf.convert(last, from: page), from: pdf)
             o = wordsBar(s, first: f, last: l, atEnd: nearerEnd(first: f, last: l))
         } else {
-            // what is drawn by the same rule as words, its top and bottom edges its first and last lines: the edge
-            // nearer the pointer, the bar centred on it across (a box's start and end corners would put it far from a
-            // click near its other corner)
+            // what is drawn by the same rule as words, its top and bottom edges its first and last lines, the bar
+            // centred across: a box's start and end corners would put it far from a click near its other corner
             let top = CGRect(x: r.minX, y: r.maxY, width: r.width, height: 0), bottom = CGRect(x: r.minX, y: r.minY, width: r.width, height: 0)
             let p = pdf.pointer.map { view.convert($0, from: pdf) }
             o = wordsBar(s, first: top, last: bottom, atEnd: p.map { $0.y < r.midY } ?? true, across: p?.x)
@@ -381,8 +339,6 @@ extension Reader {
         pickBar.setFrameOrigin(o)
         pickBarAnchor = CGPoint(x: o.x - r.minX, y: o.y - r.maxY)
     }
-    /// The picked one put in another colour: a sticky note its tint, the rest their pen, a tinted shape's inside with
-    /// it; the old colours the undo's.
     private func retone(_ t: Tone) {
         guard let (a, page) = pickedMark else { return }
         let text = a.type == "FreeText"
@@ -397,7 +353,6 @@ extension Reader {
         placeTyping()
         marksChanged()
     }
-    /// A text's words a step smaller or larger (2 points, 8 to 36), its box fitted to them.
     private func resize(text d: CGFloat) {
         guard let (a, page) = pickedMark, a.type == "FreeText" else { return }
         let was = Geometry(a), size = a.font?.pointSize ?? Drawn.font.pointSize
@@ -407,7 +362,6 @@ extension Reader {
         Drawn.fit(a)
         changed(a, on: page, from: was, name: d < 0 ? String(localized: "Smaller Text", comment: "Undo action name") : String(localized: "Larger Text", comment: "Undo action name"))
     }
-    /// A text's words in another face, at their size, its box fitted to them.
     private func reface(_ f: TextFace) {
         guard let (a, page) = pickedMark, a.type == "FreeText", TextFace.of(a.font) != f else { return }
         let was = Geometry(a)
@@ -425,17 +379,13 @@ extension Reader {
 
 // ---------- a text typed on the page ----------
 
-/// A text is typed where it is written, as Preview and PDF Expert do and as Skim lays an editor over the page: a text
-/// view over the annotation, in its font at the page's zoom and in its colour, the annotation hidden under it until the
-/// typing ends, its box growing with the words. Esc, ⌘Return or a click elsewhere ends it; a text left with no words is
-/// taken away; one with words is picked. Decided 2026-12-02, as Keynote edits a text box: inside, the words alone (a
-/// click puts the caret, a drag selects); the box moved by a band round it, outside the words, where its outline and
-/// handles are drawn as when it is picked.
+/// A text typed where it is written, as Preview and PDF Expert do and as Skim lays an editor over the page, the
+/// annotation hidden under it until the typing ends. As Keynote edits a text box: inside, the words alone; the box
+/// moved by a band round it.
 final class TypedText: NSObject, NSTextViewDelegate {
     let mark: PDFAnnotation, page: PDFPage
     weak var reader: Reader?
-    /// The editor: AppKit's own text view with TextKit 1, whose lines the page's rule sets (TextLines), its delegate
-    /// this; in its frame, the band round it.
+    /// TextKit 1, whose lines the page's rule sets (TextLines)
     let view = TypedTextView(usingTextLayoutManager: false)
     let frame = TypedTextFrame()
     init(_ a: PDFAnnotation, on page: PDFPage, reader: Reader) {
@@ -453,8 +403,7 @@ final class TypedText: NSObject, NSTextViewDelegate {
         view.delegate = self
     }
 
-    /// Laid over the annotation's box at the page's zoom: its font scaled, the insets Drawn.fit leaves (4 points
-    /// across, 3 down), in the text's colour.
+    /// the insets Drawn.fit leaves
     func place() {
         guard let reader else { return }
         let k = reader.pdf.scaleFactor
@@ -468,11 +417,9 @@ final class TypedText: NSObject, NSTextViewDelegate {
         view.textContainerInset = NSSize(width: 4 * k, height: 3 * k)
         view.textContainer?.containerSize = NSSize(width: max(1, view.frame.width - 8 * k), height: .greatestFiniteMagnitude)
     }
-    /// The editor's font for the words as they are now (a face's partner follows their language), never set while a
-    /// word is being composed, since a font set under an input method's marked text ends it. Every letter is given the
-    /// face's font again, the partner named only where the face lacks a letter: the text system names a fallback in the
-    /// text itself, and a letter typed after it took that font (English after Japanese in Klee, Chalkboard on the
-    /// page); then Klee's letters thickened, as the page draws them.
+    /// Never set while a word is being composed, since a font set under an input method's marked text ends it. Every
+    /// letter is given the face's font again: the text system names a fallback in the text itself, and a letter typed
+    /// after it takes that font. Klee's letters thickened, as the page draws them.
     private var dressed = ""
     private func dress(_ k: CGFloat) {
         guard !view.hasMarkedText() else { return }
@@ -497,31 +444,27 @@ final class TypedText: NSObject, NSTextViewDelegate {
         reader.positionPickBar()   // the editor and its bar kept on the box as it grows
         reader.signs.redraw()   // its outline and handles too
     }
-    /// What a point of the window takes hold of on the text: a handle, or the body (nil off it).
     fileprivate func grip(_ w: NSPoint) -> Grip? {
         guard let reader else { return nil }
         return reader.grip(at: reader.pdf.convert(reader.pdf.convert(w, from: nil), to: page), of: mark)
     }
-    /// A press on the band: the text moved, or resized from a handle, the keys left in it.
+    /// the keys left in the text
     fileprivate func drag(_ e: NSEvent) {
         let g = grip(e.locationInWindow).flatMap { if case .handle = $0 { $0 } else { nil } } ?? .body
         reader?.follow(e, mark, on: page, g)
     }
-    /// Esc and ⌘Return end the typing; Return is a new line.
     func textView(_ v: NSTextView, doCommandBy s: Selector) -> Bool {
         if s == #selector(NSResponder.cancelOperation(_:)) { reader?.endTyping(); return true }
         if s == #selector(NSResponder.insertNewline(_:)) || s == Selector(("noop:")), NSApp.currentEvent?.modifierFlags.contains(.command) == true { reader?.endTyping(); return true }
         return false
     }
-    /// The keys gone elsewhere (a click on the page, another window): the typing ends.
     func textDidEndEditing(_ n: Notification) {
         DispatchQueue.main.async { [weak self] in if let self, self.reader?.typing === self { self.reader?.endTyping() } }
     }
 }
 
 extension Reader {
-    /// A text typed on the page: the annotation hidden, its editor over it with the keys, the caret where it was
-    /// clicked (at: a point of the window) or after the last word.
+    /// `click`, a point of the window; none, the caret after the last word
     func typeText(_ a: PDFAnnotation, on page: PDFPage, at click: NSPoint? = nil) {
         endTyping()
         unpick(); closeNote()
@@ -531,13 +474,12 @@ extension Reader {
         typing = t
         view.addSubview(t.frame)
         t.place()
-        pick(a, on: page)   // its bar while it is typed, the same as when it is picked after
+        pick(a, on: page)   // its bar while it is typed
         if let c = t.view.textContainer { t.view.layoutManager?.ensureLayout(for: c) }   // laid out, to find the clicked letter
         let caret = click.map { t.view.characterIndexForInsertion(at: t.view.convert($0, from: nil)) } ?? (t.view.string as NSString).length
         t.view.setSelectedRange(NSRange(location: min(caret, (t.view.string as NSString).length), length: 0))
         view.window?.makeFirstResponder(t.view)
     }
-    /// The typing ended: the annotation shown again with its words, or taken away when it has none; one kept is picked.
     func endTyping() {
         guard let t = typing else { return }
         typing = nil
@@ -551,24 +493,11 @@ extension Reader {
         if (a.contents ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { unpick(); noteClosed(a, on: page) }
         else { pick(a, on: page) }
     }
-    /// The editor kept on its text as the page scrolls or zooms.
     func placeTyping() { typing?.place() }
-    /// Texts of Proof's own left hidden in a file, written while they were typed: shown again, or taken away when they
-    /// have no words. True when one was mended, for the file to be written again.
-    static func mendHidden(_ doc: PDFDocument) -> Bool {
-        var mended = false
-        for page in (0..<doc.pageCount).compactMap({ doc.page(at: $0) }) {
-            for a in page.annotations where a.type == "FreeText" && !a.shouldDisplay && a.userName == Marks.author {
-                if (a.contents ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { page.removeAnnotation(a) } else { a.shouldDisplay = true }
-                mended = true
-            }
-        }
-        return mended
-    }
 }
 
-/// The typed text's view: its caret as tall as the rule's line on an empty line too, where TextKit sizes the caret by
-/// the font's own line (half again as tall for Hiragino or Klee).
+/// the caret as tall as the rule's line on an empty line too, where TextKit sizes it by the font's own line (half again
+/// as tall for Hiragino or Klee)
 final class TypedTextView: NSTextView {
     override func drawInsertionPoint(in rect: NSRect, color: NSColor, turnedOn flag: Bool) {
         var r = rect
@@ -577,12 +506,10 @@ final class TypedTextView: NSTextView {
     }
 }
 
-/// The band round the words being typed: its outline and handles drawn under it on the page (SignsView.drawPick), the
-/// open hand over it; a press on it moves the text, or on a side handle sets its width. The words inside are the text
-/// view's alone.
+/// the band round the words being typed, its outline and handles drawn under it on the page (SignsView.drawPick)
 final class TypedTextFrame: NSView {
     weak var owner: TypedText?
-    /// Its width round the words, in the window's points: the outline 4 out, the rest for the hand.
+    /// in the window's points: the outline 4 out, the rest for the hand
     static let band: CGFloat = 8
     override func hitTest(_ p: NSPoint) -> NSView? {
         guard !isHidden, frame.contains(p) else { return nil }
@@ -606,7 +533,6 @@ final class TypedTextFrame: NSView {
 // ---------- the picked one on its page ----------
 
 extension Reader: NSPopoverDelegate {
-    /// A note's popover closed, however: its watch ended (a newer popover's left alone).
     func popoverDidClose(_ n: Notification) {
         guard let (p, m) = noteWatch, p === n.object as? NSPopover else { return }
         NSEvent.removeMonitor(m); noteWatch = nil
@@ -614,10 +540,7 @@ extension Reader: NSPopoverDelegate {
 }
 
 extension SignsView {
-    /// The picked one's selection, drawn in the page's overlay so it scrolls and zooms with the page: a line in the
-    /// system's accent 4 points outside it, and its handles, white rounds 9 across with an accent edge (H1), all sized
-    /// on the screen. An arrow or a line has its ends alone, a sticky note the line alone; a text being typed has them
-    /// under its editor's band.
+    /// in the page's overlay, so it scrolls and zooms with the page; sized on the screen
     func drawPick() {
         guard let reader, let (a, pg) = reader.pickedMark, pg === page, Drawn.isDrawn(a) else { return }   // a highlight is its own sign
         let box = page.bounds(for: .cropBox), k = bounds.width / max(box.width, 1)
@@ -645,13 +568,11 @@ extension SignsView {
 
 // ---------- its bar ----------
 
-/// The picked one's bar (S3): its colours (a drawing's six, black among them; a sticky note's tints), then Note and
-/// Delete, or for a text its face (a menu), Smaller, Larger and Delete. Made as the selection's bar is (MarkBar): its
-/// SwiftUI row in Proof's glass, formed and taken away by.materialize.
+/// made as the selection's bar is (MarkBar)
 final class PickBar: NSView {
     let model = PickBarModel()
-    private lazy var host: NSHostingView<ModifiedContent<PickGlassView, ProofGlassRoot>> = {
-        let h = NSHostingView(rootView: PickGlassView(model: model).modifier(ProofGlassRoot()))
+    private lazy var host: NSHostingView<ModifiedContent<PickGlassView, TintedGlassRoot>> = {
+        let h = NSHostingView(rootView: PickGlassView(model: model).modifier(TintedGlassRoot()))
         h.sizingOptions = []; h.safeAreaRegions = []
         return h
     }()
@@ -662,7 +583,7 @@ final class PickBar: NSView {
         addSubview(host)
         model.onFaces = { [weak self] in self?.showFaces() }
     }
-    /// The faces' menu under its button, each named in itself, the text's ticked.
+    /// each face named in itself
     private func showFaces() {
         let menu = NSMenu()
         for f in TextFace.allCases {
@@ -675,10 +596,9 @@ final class PickBar: NSView {
         }
         menu.popUp(positioning: nil, at: NSPoint(x: model.facesAt, y: -4), in: self)
     }
-    /// A face's name as its menu item shows it: a picture Proof draws (PageText.draw), one line of the rule (TextLines)
-    /// as tall as the menu font's, a template the menu tints. A menu sizes and places a title by its font's own line
-    /// and takes no line height or baseline shift from it (measured: the names 49.5 and 45 pixels apart at 2x,
-    /// Handwritten 4.5 above its tick), so a name in its own face cannot be centred as text.
+    /// A picture, since a menu sizes and places a title by its font's own line and takes no line height or baseline
+    /// shift from it (measured: the names 49.5 and 45 pixels apart at 2x, Handwritten 4.5 above its tick), so a name in
+    /// its own face cannot be centred as text.
     static func picture(_ words: String, in face: TextFace) -> NSImage {
         let system = NSFont.menuFont(ofSize: 0), font = face.font(system.pointSize, TextLang.of(words))
         let h = ceil(NSLayoutManager().defaultLineHeight(for: system)), w = ceil(TextLines.size(words, font, width: 1000).width) + 2
@@ -694,7 +614,6 @@ final class PickBar: NSView {
         if let f = (item.representedObject as? String).flatMap(TextFace.init) { model.onFace(f) }
     }
     required init?(coder: NSCoder) { fatalError("the bar is made in code") }
-    /// Its width for what it holds.
     func fit() { setFrameSize(NSSize(width: model.width, height: MarkBar.metrics.height)) }
     func show(_ on: Bool) {
         guard on != model.on else { return }
@@ -717,22 +636,21 @@ final class PickBar: NSView {
     var onFaces: () -> Void = {}   // the faces' menu asked for (PickBar)
     var onDelete: () -> Void = {}
     var width: CGFloat { let m = MarkBar.metrics; return m.ends * 2 + m.dotRoom * CGFloat(tones.count) + 6 + 1 + 4 + m.symbolRoom * (text ? 4 : 2) }
-    /// Where the faces' button begins, from the bar's left.
+    /// from the bar's left
     var facesAt: CGFloat { let m = MarkBar.metrics; return m.ends + m.dotRoom * CGFloat(tones.count) + 6 + 1 + 4 }
 }
 
 struct PickGlassView: View {
     @ObservedObject var model: PickBarModel
-    @Environment(\.cardGlass) private var glass
     var body: some View {
-        GlassEffectContainer(spacing: 0) {
+        GlassGroup(spacing: 0) {
             ZStack {
                 Color.clear
                 if model.on {
                     PickRow(model: model)
                         .frame(width: model.width, height: MarkBar.metrics.height)
-                        .glassEffect((glass ?? .regular).interactive(), in: Capsule())
-                        .glassEffectTransition(.materialize)
+                        .appGlass(in: Capsule(), interactive: true)
+                        .glassTransition(.materialize)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

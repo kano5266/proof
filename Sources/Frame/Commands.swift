@@ -1,21 +1,10 @@
-/* ========================================================= The Mac apps' commands, in one registry an app, as the
-   desk's (core/desk/commands.js) and as every app with a palette has one (VS Code's commands, Obsidian's addCommand,
-   Zed's actions, JetBrains' actions): each command once, by its id, with its title, its key, when it applies and what
-   it does. The menu bar is made from it, the palette (Palette.swift) reads it, and what the palette shows beside a
-   command is its key, read from here, so the menu, the key and the palette cannot disagree. let c = AppCommands.shared
+/* Each command once, by id: the menu bar is made from the registry and the palette reads it. let c = AppCommands.shared
    NSApp.mainMenu = c.menuBar([("File", [.command(.init(id: "note.new", title: "New Note", action: "newNote:", key:
-   "n")),.separator, …]), …]) c.add(.init(id: "note.tag", title: "Add Tag …", stem: "add tag ", parse: { … }, run: { tag
-   in … }))   // the palette's alone c.documents = { … }; c.settings = { … } // what no menu holds A command either sends
-   an action through the responder chain, as a menu item does (so the window, the note's view or the document answers
-   it, and says by validateMenuItem whether it applies and under which title: Hide Sidebar or Show Sidebar), or runs a
-   closure, with `when` saying whether it applies. One with `parse` takes an argument typed after its words ("add tag
-   DRL paper"); `stem` is what is typed before it. `palette: false` keeps it out of the palette (⌘1 to ⌘9's tabs); the
-   system's own items (Undo, Copy, the Window menu's) are registered too, as actions, so the palette offers them. What
-   the system adds to a menu by itself (AutoFill, Dictation, Emoji, the window tiling) is not the app's and is not here.
-   The documents and the settings are offers, made when the palette opens. Checked: an id registered twice, two commands
-   on one key, a command that does nothing, are problems; the app run with --commands prints its registry and its
-   problems and exits, 1 when there are any (tools/commands.sh).
-   ========================================================= */
+   "n")),.separator, …]), …]).bar c.add(.init(id: "note.tag", title: "Add Tag …", stem: "add tag ", parse: { … }, run: {
+   tag in … }))   // the palette's alone c.documents = { … }; c.settings = { … } An action goes through the responder
+   chain as a menu item's does, and the responder's validateMenuItem says whether it applies and under which title. The
+   app run with --commands prints the registry and its problems (an id twice, a key twice, a command that does nothing)
+   and exits 1 on any. */
 import AppKit
 import SwiftUI
 
@@ -34,26 +23,28 @@ import SwiftUI
     var stem = ""
     var parse: ((String) -> String?)? = nil
     var when: (() -> Bool)? = nil
+    /* the palette's alone, beside `when`: a condition a SwiftUI menu bar is not told of when it changes (a PDF's
+       selection), so its item would stay dimmed; the palette asks each time it opens */
+    var offered: (() -> Bool)? = nil
     var run: ((String?) -> Void)? = nil
-    var label: (() -> String)? = nil     /* its title as it is now, when that changes (Star or Unstar) */
-    var checked: (() -> Bool)? = nil     /* a choice ticked in its menu (Reading Status' To Read), drawn as a toggle */
-    var menu = ""   /* the menu it is in ("View", "Window › Tabs"): set as an AppKit menu bar is made, given for SwiftUI's; "" for the palette's alone */
+    var label: (() -> String)? = nil     /* its title now, when that changes (Star, Unstar) */
+    var checked: (() -> Bool)? = nil     /* drawn as a toggle */
+    var menu = ""   /* set as an AppKit menu bar is made, given for SwiftUI's; "" for the palette's alone */
 
     init(id: String, title: LocalizedStringResource, action: String? = nil, key: String = "", mods: NSEvent.ModifierFlags = .command, tag: Int = 0,
          palette: Bool = true, also: [String] = [], stem: String = "", parse: ((String) -> String?)? = nil, menu: LocalizedStringResource? = nil,
-         label: (() -> String)? = nil, checked: (() -> Bool)? = nil, when: (() -> Bool)? = nil, run: ((String?) -> Void)? = nil) {
+         label: (() -> String)? = nil, checked: (() -> Bool)? = nil, when: (() -> Bool)? = nil, offered: (() -> Bool)? = nil, run: ((String?) -> Void)? = nil) {
       self.id = id; self.title = String(localized: title); self.action = action.map(NSSelectorFromString); self.key = key; self.mods = mods; self.tag = tag
       self.palette = palette; self.also = also + Self.english(title, self.title); self.stem = stem; self.parse = parse; self.menu = menu.map { String(localized: $0) } ?? ""
-      self.label = label; self.checked = checked; self.when = when; self.run = run
+      self.label = label; self.checked = checked; self.when = when; self.offered = offered; self.run = run
     }
     var titleNow: String { label?() ?? title }
-    /* a title in another language than English: the English too, for the palette to match (mac/strings.sh) */
+    /* so the palette matches a translated title's English too */
     static func english(_ r: LocalizedStringResource, _ shown: String) -> [String] {
       var e = r; e.locale = Locale(identifier: "en")
       let s = String(localized: e)
       return s == shown ? [] : [s]
     }
-    /* the key as a menu shows it: ⌃⌥⇧⌘ then the key */
     var keyShown: String {
       guard !key.isEmpty else { return "" }
       var s = ""
@@ -67,7 +58,6 @@ import SwiftUI
     }
   }
 
-  /* a menu's entries */
   enum Entry {
     case command(Command)
     case separator
@@ -75,8 +65,7 @@ import SwiftUI
     case submenu(LocalizedStringResource, [Entry])
   }
 
-  /* what the palette offers that is no command: a document opened by name, a setting */
-  struct Offer {   /* its title and detail as shown: a setting's already in the app's language */
+  struct Offer {   /* its title and detail already in the app's language */
     enum Kind { case command, document, setting }
     let id: String, title: String, detail: String, kind: Kind
     let run: () -> Void
@@ -86,9 +75,9 @@ import SwiftUI
   private(set) var problems: [String] = []
   var documents: () -> [Offer] = { [] }
   var settings: () -> [Offer] = { [] }
-  var extra: () -> [Offer] = { [] }   /* commands made as the palette opens, from what the app holds */
-  /* a key shown beside a command in the palette that is no menu's key: a page's own, which a menu would take from the
-     text being typed */
+  var openSettings: (() -> Void)?   /* SwiftUI's, handed over by a window (SettingsHandover) */
+  var extra: () -> [Offer] = { [] }   /* made as the palette opens */
+  /* a key the palette shows that no menu may hold: a menu would take it from the text being typed */
   var keyHints: [String: String] = [:]
 
   func add(_ c: Command) {
@@ -98,7 +87,6 @@ import SwiftUI
     if c.action == nil && c.run == nil { problems.append("\(c.id): does nothing (no action, no run)") }
   }
 
-  /* a command's argument read by a pattern with one group: AppCommands.capture("^(?:add )?tag (.+)$") */
   static func capture(_ pattern: String) -> (String) -> String? {
     let re = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive)
     return { s in
@@ -108,8 +96,6 @@ import SwiftUI
     }
   }
 
-  /* what every app's menus hold alike: the app's menu, Edit's and the Window menu's own; the palette leaves out the
-     system's housekeeping (Hide Others, Show All, Bring All to Front), as the prototype did */
   static func appMenu(_ name: String) -> [Entry] {
     [.command(.init(id: "app.about", title: "About \(name)", action: "orderFrontStandardAboutPanel:")), .separator,
      .command(.init(id: "app.settings", title: "Settings…", action: "showSettings:", key: ",")), .separator,
@@ -131,21 +117,26 @@ import SwiftUI
     .command(.init(id: "window.zoom", title: "Zoom", action: "performZoom:")),
   ]
   static let bringAllToFront: Entry = .command(.init(id: "window.front", title: "Bring All to Front", action: "arrangeInFront:", palette: false))
-  /* the palette's own item, first in View */
-  static let paletteCommand = Command(id: "view.palette", title: "Command Palette…", key: "p", palette: false, menu: "View", run: { _ in Palette.shared.toggle(nil) })
+  /* opened a turn later, outside the menu item's action: run from a SwiftUI menu's button on a real ⌘P, the palette's
+     first layout at its size inside that action lost its field's focus, so what was typed went nowhere */
+  static let paletteCommand = Command(id: "view.palette", title: "Command Palette…", key: "p", palette: false, menu: "View", run: { _ in
+    DispatchQueue.main.async { Palette.shared.toggle(nil) }
+  })
   static let paletteItem: Entry = .command(paletteCommand)
+  static let hintsCommand = Command(id: "view.hints", title: "Click with Keyboard", key: "f", mods: [.option], palette: false, menu: "View",
+                                    when: { (NSApp.keyWindow ?? NSApp.mainWindow).map(Hints.shared.isEnabled) ?? true }, run: { _ in Hints.shared.toggle() })
 
-  /* for an app whose menus SwiftUI makes: the commands the system's menus hold registered, so the palette offers them
-     (the app's menu, Edit, the Window menu), each placed by SwiftUI and not by the registry */
+  /* an app whose menus SwiftUI makes: the system menus' commands registered for the palette, placed by SwiftUI */
   func addStandard(_ name: String) {
     func walk(_ es: [Entry], _ menu: String) {
       for e in es { if case .command(var c) = e { c.menu = menu; add(c) } }
     }
     var app = Self.appMenu(name)
-    /* SwiftUI's Settings… is its own action, not showSettings: */
+    /* SwiftUI's Settings… opens through its openSettings: on macOS 27 the menu item sends its own callback, and the app
+       delegate's showSettingsWindow: opens nothing */
     app = app.map { e in
       if case .command(let c) = e, c.id == "app.settings" {
-        var s = c; s.action = nil; s.run = { _ in NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil) }
+        var s = c; s.action = nil; s.run = { _ in AppCommands.shared.openSettings?() }
         return .command(s)
       }
       return e
@@ -156,8 +147,7 @@ import SwiftUI
 
   /* ---------- the menu bar ---------- */
 
-  /* the menu bar made from the registry, each command registered as its item is made; returns the bar and each top menu
-     by its English title (the Window menu, for NSApp.windowsMenu), whatever language it is shown in */
+  /* each top menu returned by its English title, whatever language it is shown in (the Window menu, for NSApp.windowsMenu) */
   func menuBar(_ menus: [(LocalizedStringResource, [Entry])]) -> (bar: NSMenu, menus: [String: NSMenu]) {
     let bar = NSMenu()
     var tops: [String: NSMenu] = [:]
@@ -186,7 +176,6 @@ import SwiftUI
     }
     return m
   }
-  /* a command's menu item: its action sent through the responder chain, or its closure run by the registry */
   func item(_ c: Command) -> NSMenuItem {
     let i = NSMenuItem(title: c.titleNow, action: c.action ?? #selector(runCommand(_:)), keyEquivalent: c.key)
     i.keyEquivalentModifierMask = c.mods
@@ -200,6 +189,8 @@ import SwiftUI
   }
   func validateMenuItem(_ item: NSMenuItem) -> Bool {
     guard let id = item.representedObject as? String, let c = all.first(where: { $0.id == id }) else { return true }
+    if c.label != nil { item.title = c.titleNow }
+    if let checked = c.checked { item.state = checked() ? .on : .off }
     return c.when?() ?? true
   }
   private func checkKeys() {
@@ -212,7 +203,6 @@ import SwiftUI
 
   /* ---------- the palette's rows ---------- */
 
-  /* a row as the palette shows it: a command that applies now under the title it has now, a document, a setting */
   struct Row: Identifiable {
     enum Kind { case command, argument, document, setting }
     let id: String, title: String, detail: String, key: String, kind: Kind
@@ -222,9 +212,7 @@ import SwiftUI
     let run: (String?) -> Void
   }
 
-  /* every row the palette may offer, made as it opens and before its field takes the keys, so that each command is
-     asked whether it applies by what had the keys (the note's view, the window, the document), as its menu item would
-     be */
+  /* made before the palette's field takes the keys, so each command is validated by what had them, as its menu item is */
   func rows(over window: NSWindow) -> [Row] {
     var out: [Row] = []
     for c in all where c.palette {
@@ -239,7 +227,7 @@ import SwiftUI
         out.append(Row(id: c.id, title: title, detail: c.menu, key: c.keyShown, kind: .command, also: c.also) { _ in
           NSApp.sendAction(sel, to: target, from: probe)
         })
-      } else if let run = c.run, c.when?() ?? true {
+      } else if let run = c.run, c.when?() ?? true, c.offered?() ?? true {
         out.append(Row(id: c.id, title: c.titleNow, detail: c.menu, key: c.key.isEmpty ? keyHints[c.id] ?? "" : c.keyShown, kind: c.parse == nil ? .command : .argument,
                        stem: c.stem, parse: c.parse, also: c.also, run: run))
       }
@@ -250,10 +238,9 @@ import SwiftUI
     return out
   }
 
-  /* what answers an action for this window, in the order a menu item's would be found: its first responder and the
-     responders after it (the note's view, the window, its controller), the window's delegate and document, the app and
-     its delegate, the document controller. Asked of the window itself, not of whichever window is key, so that it holds
-     while the palette's own panel opens, and for an app not in front */
+  /* AppKit's order for a menu item's target: the responder chain, the window's delegate and document, the app and its
+     delegate, the document controller. Asked of this window, not the key one, which is the palette's panel once it
+     opens */
   static func target(_ sel: Selector, over window: NSWindow) -> AnyObject? {
     var r: NSResponder? = window.firstResponder
     while let x = r { if x.responds(to: sel) { return x }; r = x.nextResponder }
@@ -262,7 +249,7 @@ import SwiftUI
     return nil
   }
 
-  /* the rows run last, by id (a command renamed keeps its place), the newest first */
+  /* by id, so a renamed command keeps its place */
   private let recentKey = "paletteRecent"
   var store: UserDefaults = .standard   /* an app's trial keeps its own */
   var recent: [String] { store.stringArray(forKey: recentKey) ?? [] }
@@ -274,7 +261,6 @@ import SwiftUI
 
   /* ---------- the check ---------- */
 
-  /* run with --commands: the registry as a table and its problems, then exit, 1 when there are any */
   func answerCheck() {
     guard CommandLine.arguments.contains("--commands") else { return }
     for c in all {
@@ -286,9 +272,8 @@ import SwiftUI
   }
 }
 
-/* ---------- SwiftUI's menus ---------- An app whose menus SwiftUI makes places each command by its id, as VS Code's
-   menus name their commands: the title, the key, whether it applies and whether it is ticked all read from the
-   registry, so the menu and the palette agree. CommandMenu("Paper") { AppCommands.shared.button("paper.open"); … } */
+/* An app whose menus SwiftUI makes places each command by id: CommandMenu("Paper") {
+   AppCommands.shared.button("paper.open"); … } */
 extension AppCommands {
   @ViewBuilder func button(_ id: String, enabled: Bool = true) -> some View {
     if let c = all.first(where: { $0.id == id }) {
@@ -329,4 +314,10 @@ private struct Shortcut: ViewModifier {
     if m.contains(.control) { e.insert(.control) }
     return e
   }
+}
+
+/* a window of an app whose menus SwiftUI makes hands its openSettings to the registry */
+struct SettingsHandover: View {
+  @Environment(\.openSettings) private var openSettings
+  var body: some View { Color.clear.frame(width: 0, height: 0).onAppear { AppCommands.shared.openSettings = { openSettings() } } }
 }

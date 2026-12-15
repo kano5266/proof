@@ -1,13 +1,4 @@
-// Proof's Settings (⌘,), as the Capsule Mac apps', in the Mac's toolbar tabs since 2026-12-01, from
-// mac/Frame/Appearance.swift and mac/Text/Colour.swift, nothing drawn again:
-// General the appearance (the system's, light or dark, Proof's alone), the language, the app's colour (the window's
-// wash, the glass under a chosen row); Pages, their corners rounded or square (Corners.swift), and the
-// references in the text with no link marked or not (Cite.swift)
-// LaTeX the editor Cmd+click opens a line in (SyncTeX.swift), Neovim with vimtex unless another is chosen; what that
-// editor needs to show a line in Proof, to copy into its settings (the README's, for the editor chosen);
-// the builds kept for Diff between launches (Diff.swift's BuildStore). Proof compiles nothing: the editor
-// builds, Proof reads the PDF again
-// Chat the Chat's type (mac/Frame/ChatType.swift); not in the public Proof (proofHasChat)
+// Proof compiles nothing: the editor builds, Proof reads the PDF again
 import SwiftUI
 
 @MainActor enum ProofSettings {
@@ -16,11 +7,11 @@ import SwiftUI
             .init("General", symbol: "gearshape", GeneralSettings()),
             .init("LaTeX", symbol: "function", LaTeXSettings()),
         ]
+        tabs.append(.init("Chat", symbol: Frame.chatSymbol, ChatSettings()))
         SettingsWindow.show(tabs: tabs)
     }
 }
 
-/// A tab's form: grouped, as tall as it needs, the width every tab shares.
 private struct SettingsForm<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
@@ -37,6 +28,9 @@ struct GeneralSettings: View {
     @AppStorage("markMentions") private var markMentions = true   // Cite.swift, Marks.swift's Signs
     @AppStorage("vimKeys") private var vimKeys = true   // Reader.swift's VimKeys
     @AppStorage("checkForUpdates") private var checkForUpdates = true   // the public Proof's (Update.swift)
+    @AppStorage("openIn") private var openIn = ""   // App.opensTabs (Proof.swift): a window each, or tabs of the window in front
+    @AppStorage("searchButton") private var search = true   // ReaderPanel.asked
+    @AppStorage("zoomButtons") private var zoom = true
     var body: some View {
         SettingsForm {
             Section {
@@ -44,9 +38,20 @@ struct GeneralSettings: View {
                 LanguagePicker()
                 ColourPicker(title: "Colour", colour: $colour)
             }
+            Section {
+                Picker("Open new PDFs in", selection: $openIn) {
+                    Text("Windows", comment: "Open new PDFs in: each in a window of its own").tag("")
+                    Text("Tabs", comment: "Open new PDFs in: as tabs of the window in front").tag("tabs")
+                }
+                .pickerStyle(.segmented)
+            }
             Section("Pages") {
                 Toggle("Rounded corners", isOn: $rounded)
                 Toggle("Mark links and references", isOn: $markMentions)
+            }
+            Section {
+                Toggle("Show search", isOn: $search)
+                Toggle("Show zoom controls", isOn: $zoom)
             }
             Section { Toggle("Vim keys", isOn: $vimKeys) } footer: {
                 Text("j and k scroll, gg and G go to the first and last page, / searches, f clicks with the keyboard.").foregroundStyle(.secondary)
@@ -56,8 +61,10 @@ struct GeneralSettings: View {
     }
 }
 
+struct ChatSettings: View {
+    var body: some View { SettingsForm { ChatSwitchRows { Section { ChatTypeSettings() }; ChatAgentSettings() } } }
+}
 
-/// The LaTeX tab: the editor, what it needs to show a line in Proof, the builds kept.
 struct LaTeXSettings: View {
     @AppStorage("editor") private var command = ""
     @AppStorage("keepBuilds") private var keepBuilds = true   // Diff.swift's BuildStore
@@ -72,7 +79,7 @@ struct LaTeXSettings: View {
             }
             Section {
                 Text(verbatim: Self.setup(for: chosen))
-                    .font(.system(size: 11, design: .monospaced)).textSelection(.enabled)
+                    .font(.subheadline.monospaced()).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 HStack {
                     Spacer()
@@ -98,8 +105,7 @@ struct LaTeXSettings: View {
         }
     }
 
-    /// What the editor chosen needs to show a line in Proof: its LaTeX plugin's setting for an outside viewer, with the
-    /// path Proof runs from.
+    /// Each editor's LaTeX plugin setting for an outside viewer, as the README and the plugin's documentation give it.
     static func setup(for editor: String) -> String {
         let proof = Bundle.main.executablePath ?? "/Applications/Proof.app/Contents/MacOS/Proof"
         switch editor {
@@ -139,24 +145,21 @@ struct LaTeXSettings: View {
     }
 }
 
-/// The editor Cmd+click opens a line in (SyncTeX.swift's Editor and showInEditor, its `editor` setting), as Skim's Sync
-/// preferences offer theirs, with no icons: the menu lists only the editors on this Mac; a preset's command shown,
-/// greyed, what it runs; Other for one's own, %file and %line filled in. Try opens a sample file at a line, to see it
-/// work.
+/// The editor Cmd+click opens a line in (SyncTeX.swift's TeXEditor and showInEditor), as Skim's Sync preferences offer
+/// it; no icons, which tell nothing in a list of what is here.
 struct EditorSetting: View {
     @AppStorage("editor") private var command = ""
     @Binding var other: Bool
     @State private var tried: String?
     /// The preset a command is, by name; "" for one's own.
-    static func chosen(_ command: String, other: Bool) -> String { other ? "" : Editor.preset(for: command)?.name ?? "" }
-    /// The editors on this Mac, and the one chosen if it is no longer here (marked so, never silently gone); Skim lists
-    /// every editor it knows, the missing ones after, which invites one that cannot work. The README lists them all.
-    private func listed(_ chosen: String) -> [Editor] { Editor.all.filter { $0.installed || $0.name == chosen } }
+    static func chosen(_ command: String, other: Bool) -> String { other ? "" : TeXEditor.preset(for: command)?.name ?? "" }
+    /// The editors on this Mac, and the one chosen if it is no longer here, marked so rather than silently gone.
+    private func listed(_ chosen: String) -> [TeXEditor] { TeXEditor.all.filter { $0.installed || $0.name == chosen } }
     var body: some View {
-        let chosen = Self.chosen(command, other: other), editor = Editor.all.first { $0.name == chosen }
+        let chosen = Self.chosen(command, other: other), editor = TeXEditor.all.first { $0.name == chosen }
         Picker("Editor", selection: Binding(get: { chosen }, set: { name in
             tried = nil
-            if let e = Editor.all.first(where: { $0.name == name }) { other = false; command = e.command } else { other = true }
+            if let e = TeXEditor.all.first(where: { $0.name == name }) { other = false; command = e.command } else { other = true }
         })) {
             ForEach(listed(chosen), id: \.name) { e in Text(verbatim: e.name).tag(e.name) }
             Divider()
@@ -165,7 +168,7 @@ struct EditorSetting: View {
         if let editor {
             LabeledContent("Command") {
                 Text(verbatim: editor.installed ? editor.shown : String(localized: "\(editor.name) is not installed", comment: "Cmd+click: the editor chosen in Settings"))
-                    .font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary).textSelection(.enabled)
+                    .font(.subheadline.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
                     .multilineTextAlignment(.trailing)
             }
         } else {
@@ -183,7 +186,6 @@ struct EditorSetting: View {
             }
         }
     }
-    /// A sample file opened at its fifth line in the editor chosen, and what came of it.
     static func tryIt(_ said: @escaping (String) -> Void) {
         let f = FileManager.default.temporaryDirectory.appendingPathComponent("Proof sample.tex")
         let lines = (1...9).map { $0 == 5 ? "% Proof opened this file at line 5." : "% line \($0)" }

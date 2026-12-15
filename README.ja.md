@@ -17,6 +17,7 @@ Proof は、論文を書き、論文を読む人のための PDF リーダーで
 - Vim のキー操作、コマンドパレット、そして `f` でどのリンクも文字入力でクリック。
 - 双方向の SyncTeX、ビルドごとの再読み込み、そしてビルドごとの差分表示。
 - 図・数式・参考文献のプレビューと、PDF そのものに保存されるマーク。
+- すでに使っているコーディングエージェント（Claude Code や Codex など）と、その PDF についてチャット。
 
 ## エディタの隣で
 
@@ -43,6 +44,10 @@ Proof は LaTeX が PDF を書き換えるたびに読み込み直し、読ん�
 <p align="center"><img src="docs/images/marks-light.gif" width="800" alt="Text selected and highlighted from the bar over it, a note added, and a shape drawn from the tool rail."></p>
 
 テキストを選択すると小さなバーが現れます。色を選んでハイライトや下線を引き、必要ならメモを添えられます。ツールのレールには付箋、テキスト、ペン、シェイプがあり、それぞれ色と太さを選べます。マークは標準の注釈として PDF に保存されるので、プレビューなどほかのアプリでも表示され、サイドバーには読む順に一覧されます。
+
+## PDF について尋ねる
+
+語を選んで上のバーの横にある「質問」を押すか、Option+Cmd+5 でチャットを開いて、すでに使って料金を払っているコーディングエージェント（Claude Code や Codex など）に、そのエージェント自身のアカウントで尋ねられます。選んだ語は質問と一緒に送られ、Option を押しながらドラッグすると、ページの一部を範囲として尋ねられます。返答はページ・節・数式を引用し、クリックするとそこへ移動します。尋ねた内容と PDF は、そのエージェントの提供元に送られます。チャットは 設定 › チャット でオンにするまで使われません。
 
 ## すべて Vim のキーで
 
@@ -77,12 +82,12 @@ Proof は LaTeX が PDF を書き換えるたびに読み込み直し、読ん�
 
 ## インストール
 
-[最新のリリース](../../releases/latest)から `Proof.zip` をダウンロードして展開し、Proof を「アプリケーション」へドラッグします。macOS 26 以降を搭載した Apple シリコンの Mac が必要です。表示は英語、日本語、簡体字中国語に対応しています。
+[最新のリリース](../../releases/latest)から `Proof.dmg` をダウンロードして開き、Proof を「アプリケーション」へドラッグします。macOS 15 以降を搭載した Apple シリコンの Mac が必要です。表示は英語、日本語、簡体字中国語に対応しています。
 
 [Homebrew](https://brew.sh) でもインストールできます：
 
 ```sh
-brew install --cask kano5266/proof/proof
+brew install --cask kano5266/tap/proof
 ```
 
 Proof は 1 日に 1 回 GitHub で新しいリリースを確認し、あればサイドバーでお知らせします。それ以外には何も送信しません。設定 › 一般 でオフにできます。
@@ -97,7 +102,7 @@ SyncTeX はどの TeX ディストリビューション（MacTeX、Homebrew の 
 
 ## ソースからビルドする
 
-Proof は Apple の Command Line Tools（`xcode-select --install`）の `swiftc` と `clang` でビルドでき、Xcode プロジェクトは要りません。`clang` は `Sources/SyncTeX` にある TeX Live の SyncTeX パーサをコンパイルします。日本語と中国語の表示には Xcode 本体の `xcstringstool` が必要で、ない場合は英語のみでビルドされます。
+Proof は Apple の Command Line Tools（`xcode-select --install`）の `swiftc` と `clang` でビルドでき、Xcode プロジェクトは要りません。`clang` は `Sources/ProofCore` にある TeX Live の SyncTeX パーサをコンパイルします。このフォルダは Proof のコアで、ウィンドウなしで PDF から読み取る部分をまとめた Swift パッケージです。そこで `swift test` を実行するとテストが走ります（`pdflatex` が必要です）。日本語と中国語の表示には Xcode 本体の `xcstringstool` が必要で、ない場合は英語のみでビルドされます。
 
 ```sh
 ./build.sh            # .build/Proof.app

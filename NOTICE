@@ -1,0 +1,22 @@
+Proof
+Copyright (C) 2026 Jiali Ma
+
+Proof is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. See LICENSE.
+
+These folders are under the MIT License instead, each with its own LICENSE:
+
+  Sources/Agents      the service Chat talks to
+  Sources/Frame       the window's frame, its cards, keys and Chat
+  Sources/ProofCore   the core: citations, marks, SyncTeX and the diff
+
+Code by others keeps its own licence, named beside it: TeX Live's SyncTeX
+parser in Sources/ProofCore/Sources/SyncTeXParser.
+
+The name "Proof" and the Proof icon (Resources/Proof.icon) are not covered by
+any of these licences: they identify this project, and a version you
+distribute should carry another name and icon unless you have permission.
+
+Versions 0.1 and 0.2 were released under the MIT License, and stay so.

@@ -111,4 +111,4 @@ Proof 只需 Apple 命令行工具（`xcode-select --install`）中的 `swiftc` 
 
 ## 许可
 
-代码以 MIT 许可发布（见 [LICENSE](LICENSE)）。“Proof”这一名称及其图标不在此许可范围内。
+Proof 以 GNU 通用公共许可证第 3 版或更高版本发布（[LICENSE](LICENSE)）。其框架、核心以及 Chat 所用的服务以 MIT 许可发布，详见 [NOTICE](NOTICE)。“Proof”这一名称及其图标不在任何一种许可范围内。0.1 和 0.2 版以 MIT 许可发布。

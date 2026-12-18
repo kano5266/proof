@@ -111,4 +111,4 @@ Proof builds with `swiftc` and `clang` from Apple's Command Line Tools (`xcode-s
 
 ## Licence
 
-The code is MIT-licensed (see [LICENSE](LICENSE)). The name "Proof" and its icon are not covered by the licence.
+Proof is licensed under the GNU General Public License, version 3 or later ([LICENSE](LICENSE)). Its frame, its core and the service Chat talks to are MIT-licensed, as [NOTICE](NOTICE) lists. The name "Proof" and its icon are not covered by either licence. Versions 0.1 and 0.2 were released under the MIT License.

@@ -252,6 +252,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if opened { MainActor.assumeIsolated { ProofChat.opened(url) } }
         r.window.makeKeyAndOrderFront(nil)
         r.window.makeFirstResponder(r.reader.pdf)
+        asking?.cancel(nil); kept = false
         return r
     }
 
@@ -282,6 +283,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func applicationDidFinishLaunching(_ n: Notification) {
         NSWindow.allowsAutomaticWindowTabbing = false   // macOS's default, tabs in full screen, puts a second window's tab bar over the header
         Appearance.apply()
+        MainActor.assumeIsolated { SettingsWindow.tabs = ProofSettings.tabs }
         ProofChat.clean()
         BuildStore.clean()
         Updates.shared.start()
@@ -305,17 +307,39 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
         let args = Array(CommandLine.arguments.dropFirst()).filter { !$0.hasPrefix("-NS") && !$0.hasPrefix("-Apple") }
         if let i = args.firstIndex(where: { $0 == "sync" || $0 == "open" }) { handle(Array(args[i...])) }
+        // after the open event of a launch on a PDF; never on a trial's launch, which the panel would hold up
+        if !ProcessInfo.processInfo.environment.keys.contains(where: { $0.hasPrefix("PROOF_") || $0.hasPrefix("CAPSULE_") }) {
+            DispatchQueue.main.async { [self] in if readers.isEmpty { askForFile() } }
+        }
     }
     func application(_ app: NSApplication, open urls: [URL]) {
         for u in urls { _ = reader(for: u.path) }
     }
-    func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { true }
+    func applicationShouldHandleReopen(_ app: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        guard !hasVisibleWindows, readers.isEmpty else { return true }
+        askForFile()
+        return false
+    }
+    /// Opened with nothing to show, the Open panel, as Preview and Capsule Text. Not modal: a modal panel holds
+    /// vimtex's sync back until it closes. A PDF opened meanwhile closes it (window(for:)).
+    private var asking: NSOpenPanel?
+    /// Since the panel asked, until a PDF opens: its Cancel leaves Proof running, as Preview's does.
+    private var kept = false
+    private func askForFile() {
+        if let asking { asking.makeKeyAndOrderFront(nil); return }
+        let panel = NSOpenPanel(); panel.allowedContentTypes = [.pdf]
+        asking = panel; kept = true
+        panel.begin { [weak self] answer in
+            self?.asking = nil
+            if answer == .OK, let u = panel.url { _ = self?.reader(for: u.path) }
+        }
+    }
+    func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { !kept }
 
     func applicationWillTerminate(_ n: Notification) { readers.values.forEach { $0.reader.remember() } }
 
    // ---------- the menus' actions, in the menus' order ----------
 
-    @objc func showSettings(_ sender: Any?) { MainActor.assumeIsolated { ProofSettings.show() } }
     @objc func showHelp(_ sender: Any?) {
         if let readme = Bundle.main.url(forResource: "README", withExtension: "md") { NSWorkspace.shared.open(readme) }
     }

@@ -493,7 +493,7 @@
       }
     },
     "Added %lld marks" : {
-      "comment" : "Under a chat turn: Claude marked the PDF",
+      "comment" : "Under a chat turn: the agent marked the PDF",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -510,7 +510,7 @@
       }
     },
     "Added 1 mark" : {
-      "comment" : "Under a chat turn: Claude marked the PDF",
+      "comment" : "Under a chat turn: the agent marked the PDF",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -554,6 +554,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Agent"
+          }
+        }
+      }
+    },
+    "Agent's Highlight" : {
+      "comment" : "Undo action name",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エージェントのハイライト"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 的高亮"
+          }
+        }
+      }
+    },
+    "Agent's Marks" : {
+      "comment" : "Undo action name: a chat turn's marks taken away",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エージェントのマーク"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 的批注"
+          }
+        }
+      }
+    },
+    "Agent's Underline" : {
+      "comment" : "Undo action name",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エージェントの下線"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 的下划线"
           }
         }
       }
@@ -1189,57 +1240,6 @@
         }
       }
     },
-    "Claude's Highlight" : {
-      "comment" : "Undo action name",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claudeのハイライト"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude 的高亮"
-          }
-        }
-      }
-    },
-    "Claude's Marks" : {
-      "comment" : "Undo action name: a chat turn's marks taken away",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claudeのマーク"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude 的批注"
-          }
-        }
-      }
-    },
-    "Claude's Underline" : {
-      "comment" : "Undo action name",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claudeの下線"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude 的下划线"
-          }
-        }
-      }
-    },
     "Clear Menu" : {
       "localizations" : {
         "ja" : {
@@ -1289,6 +1289,22 @@
       }
     },
     "Click with Keyboard" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーボードでクリック"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用键盘点按"
+          }
+        }
+      }
+    },
+    "Click with keyboard" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -1908,18 +1924,24 @@
         }
       }
     },
-    "Each agent is a program on this Mac and uses its own account. Sign in through the agent itself; when one asks for a sign-in, Capsule offers it here and in the chat." : {
+    "Each agent is a program on this Mac and uses its own account. %@ doesn't sign in to these services. Sign in through the agent itself; when one asks for a sign-in, %@ offers it here and in the chat." : {
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Each agent is a program on this Mac and uses its own account. %1$@ doesn't sign in to these services. Sign in through the agent itself; when one asks for a sign-in, %2$@ offers it here and in the chat."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "各エージェントはこのMac上のプログラムで、それぞれ自分のアカウントを使います。サインインはエージェント自体で行います。サインインを求められたときは、Capsuleがこことチャットで案内します。"
+            "value" : "各エージェントはこのMac上のプログラムで、それぞれ自分のアカウントを使います。%@はこれらのサービスにサインインしません。サインインはエージェント自体で行います。サインインを求められたときは、%@がこことチャットで案内します。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "每个 Agent 都是这台 Mac 上的程序，使用自己的账户。请在 Agent 本身中登录；当某个 Agent 要求登录时，Capsule 会在这里和对话中提供登录。"
+            "value" : "每个 Agent 都是这台 Mac 上的程序，使用自己的账户。%@ 不会登录这些服务。请在 Agent 本身中登录；当某个 Agent 要求登录时，%@ 会在这里和对话中提供登录。"
           }
         }
       }
@@ -3170,6 +3192,22 @@
         }
       }
     },
+    "Next (Return)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次へ (Return)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一个 (Return)"
+          }
+        }
+      }
+    },
     "Next (Return, n)" : {
       "localizations" : {
         "ja" : {
@@ -3316,6 +3354,22 @@
         }
       }
     },
+    "No agent" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エージェントなし"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无 Agent"
+          }
+        }
+      }
+    },
     "No changes" : {
       "localizations" : {
         "ja" : {
@@ -3377,6 +3431,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "编译生成的 PDF 无法批注：下次编译会重写它"
+          }
+        }
+      }
+    },
+    "None installed on this Mac" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacにはインストールされていません"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 Mac 上未安装"
           }
         }
       }
@@ -3769,6 +3839,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "规划"
+          }
+        }
+      }
+    },
+    "Previous (⇧Return)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前へ (⇧Return)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上一个 (⇧Return)"
           }
         }
       }
@@ -4231,19 +4317,19 @@
         }
       }
     },
-    "Remove Claude's Mark" : {
+    "Remove Agent's Mark" : {
       "comment" : "Undo action name",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Claudeのマークを削除"
+            "value" : "エージェントのマークを削除"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "移除 Claude 的批注"
+            "value" : "移除 Agent 的批注"
           }
         }
       }
@@ -4487,22 +4573,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "搜索"
-          }
-        }
-      }
-    },
-    "Search (/)" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "検索 (/)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "搜索 (/)"
           }
         }
       }

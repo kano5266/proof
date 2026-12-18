@@ -111,4 +111,4 @@ Proof は Apple の Command Line Tools（`xcode-select --install`）の `swiftc`
 
 ## ライセンス
 
-コードは MIT ライセンスです（[LICENSE](LICENSE) を参照）。「Proof」という名前とアイコンはこのライセンスの対象外です。
+Proof は GNU General Public License バージョン 3 以降のもとで公開しています（[LICENSE](LICENSE)）。フレーム、コア、Chat が使うサービスは MIT ライセンスです（[NOTICE](NOTICE) に一覧があります）。「Proof」という名前とアイコンはどちらのライセンスの対象でもありません。バージョン 0.1 と 0.2 は MIT ライセンスで公開しました。

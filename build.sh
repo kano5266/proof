@@ -22,10 +22,10 @@ rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/en.lproj"
 # the core, built once into .build/proof-core with TeX Live's SyncTeX parser (Sources/ProofCore/Sources/SyncTeXParser,
 # its origin and licence in its README)
 sh Sources/ProofCore/build.sh .build/proof-core
-swiftc $OPT -parse-as-library -target arm64-apple-macosx15.0 -o "$APP/Contents/MacOS/Proof" Sources/Proof/*.swift Sources/Frame/*.swift \
+swiftc $OPT -parse-as-library -package-name Proof -target arm64-apple-macosx15.0 -o "$APP/Contents/MacOS/Proof" Sources/Proof/*.swift Sources/Frame/*.swift \
   -I .build/proof-core -I Sources/ProofCore/Sources/SyncTeXParser/include -L .build/proof-core -lProofCore -lz
 # capsule-agents, the Chat's service, run by the app as its child (Sources/Agents)
-swiftc -O -target arm64-apple-macosx15.0 -o "$APP/Contents/MacOS/capsule-agents" Sources/Agents/*.swift Sources/Frame/AgentsSocket.swift
+swiftc -O -package-name Proof -target arm64-apple-macosx15.0 -o "$APP/Contents/MacOS/capsule-agents" Sources/Agents/*.swift Sources/Frame/AgentsSocket.swift
 # the icon, an Icon Composer document compiled into the bundle's asset catalogue, so macOS shows it at its own size
 if xcrun --find actool >/dev/null 2>&1; then
   xcrun actool "$PWD/Resources/Proof.icon" --compile "$PWD/$APP/Contents/Resources" --platform macosx --minimum-deployment-target 15.0 \

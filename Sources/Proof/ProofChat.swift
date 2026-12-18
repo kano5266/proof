@@ -155,7 +155,7 @@ struct AddedMarks: View {
         let made = ProofTools.added[turn] ?? []
         let count = Set(made.compactMap { $0.0.value(forAnnotationKey: .name) as? String }).count
         if count > 0 {
-            ChatTurnFoot(note: undone ? Text("Undone", comment: "A chat turn's marks taken away") : count == 1 ? Text("Added 1 mark", comment: "Under a chat turn: Claude marked the PDF") : Text("Added \(count) marks", comment: "Under a chat turn: Claude marked the PDF")) {
+            ChatTurnFoot(note: undone ? Text("Undone", comment: "A chat turn's marks taken away") : count == 1 ? Text("Added 1 mark", comment: "Under a chat turn: the agent marked the PDF") : Text("Added \(count) marks", comment: "Under a chat turn: the agent marked the PDF")) {
                 if !undone {
                     Button("Undo") { undo(made.filter { $0.1.annotations.contains($0.0) }); undone = true }
                 }

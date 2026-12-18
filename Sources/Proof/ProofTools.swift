@@ -1,12 +1,12 @@
 // the MCP server "proof" for the agent of a PDF's Chat, one address a chat. It adds only what the person sees and can
-// undo: highlights and underlines signed Claude, and their notes. It never changes what is the person's, never moves
-// the view, and reaches nothing past this PDF.
+// undo: highlights and underlines signed Agent, and their notes. It never changes what is the person's, never moves the
+// view, and reaches nothing past this PDF.
 import AppKit
 import PDFKit
 import ProofCore
 
 @MainActor enum ProofTools {
-    static let author = "Claude"
+    static let author = "Agent"
     /// by the chat's name in the address
     private static var pdfs: [String: String] = [:]
     /// for a turn's foot's Undo, as well as each mark's own step of ⌘Z; `turn`, each chat's turn under way
@@ -21,16 +21,16 @@ import ProofCore
         return server.address(for: chat)
     }
 
-    private static let instructions = "Proof's view of the PDF the reader has open, and the marks they see on it. Use get_view to know which page they are on and what they selected, list_marks before adding any, find_text to check a quote before citing it (Proof finds your citations with the same text), add_mark to highlight or underline a quote when asked. Your marks are signed Claude; the reader's own are never yours to change."
+    private static let instructions = "Proof's view of the PDF the reader has open, and the marks they see on it. Use get_view to know which page they are on and what they selected, read_pages to read its text (the text your citations are found in) and see_page to see a page's figures and tables, list_marks before adding any, find_text to check a quote before citing it (Proof finds your citations with the same text), add_mark to highlight or underline a quote when asked. Your marks are signed Agent; the reader's own are never yours to change."
     private static let page: [String: Any] = ["type": "integer", "minimum": 1, "description": "A page's number, from 1."]
     private static let quote: [String: Any] = ["type": "string", "description": "The words, as they are in the PDF: a short phrase. Case, accents, spaces, hyphens and ligatures do not count."]
     private static let markID: [String: Any] = ["type": "string", "description": "A mark's id, as list_marks or add_mark gives it."]
     private static let tools: [[String: Any]] = [
         ToolServer.tool("get_view", "Where the reader is", "The PDF's file name and number of pages, the page in view, and the text the reader has selected with its page (none when nothing is selected). Use it for 'this page', 'this paragraph', 'what I selected'."),
-        ToolServer.tool("list_marks", "The marks", "Every highlight, underline, note and drawing on the PDF, in reading order: its id, kind, colour, page, the words it covers, its note, its author and date. The reader's marks and Claude's alike; only Claude's may be changed.", ["page": page]),
+        ToolServer.tool("list_marks", "The marks", "Every highlight, underline, note and drawing on the PDF, in reading order: its id, kind, colour, page, the words it covers, its note, its author and date. The reader's marks and yours alike; only yours may be changed.", ["page": page]),
         ToolServer.tool("find_text", "Where words are", "Each place the words are in the PDF, with its page and the words just before and after it, as Proof reads the text (the text your citations are found in). Use it to check a quote before you cite it, and to tell places apart before add_mark.", ["text": quote, "page": page], required: ["text"]),
         ToolServer.tool("get_outline", "The sections", "The PDF's outline: each section's title, depth and page. Empty when the PDF has none."),
-        ToolServer.tool("add_mark", "Mark a quote", "A highlight or an underline on the quoted words, signed Claude, seen at once by the reader. Give before or after (a few words just before or after the quote, as find_text shows them) when the words are in more than one place: then nothing is marked and the places are returned. At most 30 marks a turn.",
+        ToolServer.tool("add_mark", "Mark a quote", "A highlight or an underline on the quoted words, signed Agent, seen at once by the reader. Give before or after (a few words just before or after the quote, as find_text shows them) when the words are in more than one place: then nothing is marked and the places are returned. At most 30 marks a turn.",
                         ["quote": quote,
                          "before": ["type": "string", "description": "A few words just before the quote, to say which place."],
                          "after": ["type": "string", "description": "A few words just after the quote, to say which place."],
@@ -39,9 +39,9 @@ import ProofCore
                          "colour": ["type": "string", "enum": Tone.allCases.map(\.rawValue)],
                          "note": ["type": "string", "description": "A note on the mark, shown when the reader clicks it."]],
                         required: ["quote", "kind", "colour"], reads: false),
-        ToolServer.tool("note_mark", "Note on a mark", "The note of one of Claude's marks, written or replaced; an empty text removes it.", ["mark": markID, "text": ["type": "string"]], required: ["mark", "text"], reads: false),
-        ToolServer.tool("remove_mark", "Remove a mark", "One of Claude's marks taken away. The reader's own marks cannot be.", ["mark": markID], required: ["mark"], reads: false),
-    ]
+        ToolServer.tool("note_mark", "Note on a mark", "The note of one of your marks, written or replaced; an empty text removes it.", ["mark": markID, "text": ["type": "string"]], required: ["mark", "text"], reads: false),
+        ToolServer.tool("remove_mark", "Remove a mark", "One of your marks taken away. The reader's own marks cannot be.", ["mark": markID], required: ["mark"], reads: false),
+    ] + PageTools.tools()
 
    // ---------- the calls ----------
 
@@ -50,6 +50,7 @@ import ProofCore
             return ToolServer.text("The PDF is not open in Proof now.", bad: true)
         }
         let r = w.reader, n = { (k: String) in (args[k] as? NSNumber)?.intValue }
+        if let answer = PageTools.call(tool, args, doc) { return answer }
         if let p = n("page"), p < 1 || p > doc.pageCount { return ToolServer.text("Page \(p) is not in this PDF, which has \(doc.pageCount).", bad: true) }
         switch tool {
         case "get_view":
@@ -105,13 +106,13 @@ import ProofCore
             guard let p = doc.page(at: found[0].page - 1), let sel = p.selection(for: found[0].place.range) else { return ToolServer.text("The words could not be marked.", bad: true) }
             let made = Marks.make(sel, kind == "underline" ? .underline : .highlight, tone)
             guard !made.isEmpty else { return ToolServer.text("The words could not be marked.", bad: true) }
-            let mid = "claude-" + UUID().uuidString.prefix(8).lowercased()
+            let mid = "agent-" + UUID().uuidString.prefix(8).lowercased()
             for (a, _) in made {
                 a.userName = author
                 a.setValue(mid, forAnnotationKey: .name)
                 if let note = args["note"] as? String, !note.isEmpty { a.contents = note }
             }
-            r.add(made, name: kind == "underline" ? String(localized: "Claude's Underline", comment: "Undo action name") : String(localized: "Claude's Highlight", comment: "Undo action name"))
+            r.add(made, name: kind == "underline" ? String(localized: "Agent's Underline", comment: "Undo action name") : String(localized: "Agent's Highlight", comment: "Undo action name"))
             if let id { added[id, default: []] += made }
             return ToolServer.json(["marked": mid, "page": found[0].page, "words": sel.string ?? words])
         case "note_mark", "remove_mark":
@@ -120,7 +121,7 @@ import ProofCore
             let mine = all.filter { ($0.0.value(forAnnotationKey: .name) as? String) == mid }
             guard !mine.isEmpty else { return ToolServer.text("No mark \(mid).", bad: true) }
             guard mine.allSatisfy({ $0.0.userName == author }) else { return ToolServer.text("Mark \(mid) is the reader's own: only they may change it.", bad: true) }
-            if tool == "remove_mark" { r.remove(mine, name: String(localized: "Remove Claude's Mark", comment: "Undo action name")); return ToolServer.text("Removed \(mid).") }
+            if tool == "remove_mark" { r.remove(mine, name: String(localized: "Remove Agent's Mark", comment: "Undo action name")); return ToolServer.text("Removed \(mid).") }
             let text = args["text"] as? String ?? ""
             for (a, p) in mine { r.setNote(a, on: p, to: text) }
             return ToolServer.text(text.isEmpty ? "The note of \(mid) removed." : "Noted \(mid).")
@@ -129,14 +130,14 @@ import ProofCore
         }
     }
 
-    /// Claude's by the id it was given, the reader's by page and place
+    /// The agent's by the id it was given, the reader's by page and place
     private static func describe(_ a: PDFAnnotation, on p: PDFPage, page: Int, index: Int) -> [String: Any] {
         let kind: String = switch a.type ?? "" {
         case "Highlight": "highlight"; case "Underline": "underline"; case "StrikeOut": "strikeout"
         case "Text": "sticky note"; case "FreeText": "text"; case "Ink": "drawing"; case "Square": "area"
         default: (a.type ?? "mark").lowercased()
         }
-        var d: [String: Any] = ["id": (a.value(forAnnotationKey: .name) as? String).flatMap { $0.hasPrefix("claude-") ? $0 : nil } ?? "p\(page)-\(index + 1)",
+        var d: [String: Any] = ["id": (a.value(forAnnotationKey: .name) as? String).flatMap { $0.hasPrefix("agent-") ? $0 : nil } ?? "p\(page)-\(index + 1)",
                                 "kind": kind, "colour": Marks.tone(a).rawValue, "page": page, "author": a.userName ?? ""]
         let words = Drawn.isDrawn(a) ? Drawn.quote(a, on: p) : Marks.text(a, on: p)
         if !words.isEmpty { d["words"] = words }

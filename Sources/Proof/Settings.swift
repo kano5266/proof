@@ -2,28 +2,17 @@
 import SwiftUI
 
 @MainActor enum ProofSettings {
-    static func show() {
+    static func tabs() -> [SettingsWindow.Tab] {
         var tabs: [SettingsWindow.Tab] = [
-            .init("General", symbol: "gearshape", GeneralSettings()),
-            .init("LaTeX", symbol: "function", LaTeXSettings()),
+            .init("general", "General", symbol: "gearshape", GeneralSettings()),
+            .init("latex", "LaTeX", symbol: "function", LaTeXSettings()),
         ]
-        tabs.append(.init("Chat", symbol: Frame.chatSymbol, ChatSettings()))
-        SettingsWindow.show(tabs: tabs)
-    }
-}
-
-private struct SettingsForm<Content: View>: View {
-    @ViewBuilder var content: Content
-    var body: some View {
-        Form { content }
-            .formStyle(.grouped)
-            .scrollDisabled(true).fixedSize(horizontal: false, vertical: true)
-            .frame(width: 460)
+        tabs.append(.init("chat", "Chat", symbol: Frame.chatSymbol, ChatSettings()))
+        return tabs
     }
 }
 
 struct GeneralSettings: View {
-    @AppStorage("colour") private var colour = AppColour.blue.rawValue
     @AppStorage("roundedPages") private var rounded = true   // Corners.swift
     @AppStorage("markMentions") private var markMentions = true   // Cite.swift, Marks.swift's Signs
     @AppStorage("vimKeys") private var vimKeys = true   // Reader.swift's VimKeys
@@ -33,11 +22,7 @@ struct GeneralSettings: View {
     @AppStorage("zoomButtons") private var zoom = true
     var body: some View {
         SettingsForm {
-            Section {
-                AppearancePicker()
-                LanguagePicker()
-                ColourPicker(title: "Colour", colour: $colour)
-            }
+            GeneralSection()
             Section {
                 Picker("Open new PDFs in", selection: $openIn) {
                     Text("Windows", comment: "Open new PDFs in: each in a window of its own").tag("")

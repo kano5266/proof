@@ -23,16 +23,16 @@ package protocol TabbedWindow: AnyObject {
 package final class WindowTabs<W: TabbedWindow> {
   package let windows: () -> [W]
   /// a new window holding a tab taken from another, at that frame, put in front
-  package let open: (W.Tab, NSRect) -> W
+  let open: (W.Tab, NSRect) -> W
   package init(windows: @escaping () -> [W], open: @escaping (W.Tab, NSRect) -> W) { self.windows = windows; self.open = open }
 
   /// Settings' choice: a window each (the default), or tabs of the window last in front
-  package static var chosen: Bool { UserDefaults.standard.string(forKey: "openIn") == "tabs" }
-  package var front: W? { let k = NSApp.keyWindow ?? NSApp.mainWindow; return windows().first { $0.tabWindow === k } }
-  package var last: W? { NSApp.orderedWindows.lazy.compactMap { w in self.windows().first { $0.tabWindow === w } }.first }
+  static var chosen: Bool { UserDefaults.standard.string(forKey: "openIn") == "tabs" }
+  var front: W? { let k = NSApp.keyWindow ?? NSApp.mainWindow; return windows().first { $0.tabWindow === k } }
+  var last: W? { NSApp.orderedWindows.lazy.compactMap { w in self.windows().first { $0.tabWindow === w } }.first }
   /// the window a file opened joins as a tab; nil for a window of its own
   package var joining: W? { Self.chosen ? last : nil }
-  package func holder(of id: W.TabID) -> W? { windows().first { $0.tabIDs.contains(id) } }
+  func holder(of id: W.TabID) -> W? { windows().first { $0.tabIDs.contains(id) } }
 
   package func step(_ by: Int) {
     guard let w = front ?? last, w.tabIDs.count > 1, let s = w.shownTab, let i = w.tabIDs.firstIndex(of: s) else { return }

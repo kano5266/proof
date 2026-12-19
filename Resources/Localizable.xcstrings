@@ -3,6 +3,29 @@
   "strings" : {
     "" : {},
     " · " : {},
+    "%@" : {},
+    "%@ %@ is available" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@ is available"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ %@ が利用可能です"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ %@ 现已推出"
+          }
+        }
+      }
+    },
     "%@ could not be opened" : {
       "comment" : "Cmd+click: the command did not run",
       "localizations" : {
@@ -85,6 +108,22 @@
         }
       }
     },
+    "%@ is up to date" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ は最新です"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已是最新版本"
+          }
+        }
+      }
+    },
     "%@ needs you to sign in." : {
       "localizations" : {
         "ja" : {
@@ -97,6 +136,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 需要登录。"
+          }
+        }
+      }
+    },
+    "%@ of %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ of %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ / %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ / %2$@"
           }
         }
       }
@@ -120,6 +181,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@/%lld"
+          }
+        }
+      }
+    },
+    "%@ quits, updates and opens again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ を終了してアップデートし、もう一度開きます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 将退出、更新并重新打开。"
           }
         }
       }
@@ -526,6 +603,70 @@
         }
       }
     },
+    "Added a paper" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "論文を追加しました"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已添加论文"
+          }
+        }
+      }
+    },
+    "Added “%@”" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」を追加しました"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已添加“%@”"
+          }
+        }
+      }
+    },
+    "Adding a paper" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "論文を追加中"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在添加论文"
+          }
+        }
+      }
+    },
+    "Adding “%@”" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」を追加中"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在添加“%@”"
+          }
+        }
+      }
+    },
     "After this turn" : {
       "localizations" : {
         "ja" : {
@@ -701,6 +842,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "外观"
+          }
+        }
+      }
+    },
+    "Appearance: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外観: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外观：%@"
           }
         }
       }
@@ -997,6 +1154,22 @@
         }
       }
     },
+    "Brown" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ブラウン"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "棕色"
+          }
+        }
+      }
+    },
     "Builds" : {
       "localizations" : {
         "ja" : {
@@ -1127,18 +1300,18 @@
         }
       }
     },
-    "Chat needs one of these installed on this Mac. Install one, then open Settings again." : {
+    "Chat needs one of these installed on this Mac. Install one from its maker's site (%@), then open Settings again." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "チャットには、このMacにこれらのいずれかがインストールされている必要があります。インストールしてから、設定をもう一度開いてください。"
+            "value" : "チャットには、このMacにこれらのいずれかがインストールされている必要があります。開発元のサイト（%@）からインストールしてから、設定をもう一度開いてください。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "对话需要这台 Mac 上安装其中之一。安装后，请重新打开设置。"
+            "value" : "对话需要这台 Mac 上安装其中之一。请从开发者的网站（%@）安装，然后重新打开设置。"
           }
         }
       }
@@ -1188,22 +1361,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "自动检查更新"
-          }
-        }
-      }
-    },
-    "Check your connection and try again." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "接続を確認して、もう一度お試しください。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请检查网络连接，然后重试。"
           }
         }
       }
@@ -1300,6 +1457,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用键盘点按"
+          }
+        }
+      }
+    },
+    "Click with Keyboard: Off" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーボードでクリック: オフ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用键盘点按：关"
+          }
+        }
+      }
+    },
+    "Click with Keyboard: On" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーボードでクリック: オン"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用键盘点按：开"
           }
         }
       }
@@ -1432,6 +1621,22 @@
         }
       }
     },
+    "Color" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カラー"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "颜色"
+          }
+        }
+      }
+    },
     "Colour" : {
       "localizations" : {
         "ja" : {
@@ -1444,6 +1649,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "颜色"
+          }
+        }
+      }
+    },
+    "Colour: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カラー: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "颜色：%@"
           }
         }
       }
@@ -1560,18 +1781,18 @@
         }
       }
     },
-    "Couldn’t check for updates" : {
+    "Couldn’t update %@" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "アップデートを確認できませんでした"
+            "value" : "%@ をアップデートできませんでした"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法检查更新"
+            "value" : "无法更新 %@"
           }
         }
       }
@@ -1609,6 +1830,22 @@
         }
       }
     },
+    "Cyan" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シアン"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "青色"
+          }
+        }
+      }
+    },
     "Dark" : {
       "localizations" : {
         "ja" : {
@@ -1637,6 +1874,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "深色页面"
+          }
+        }
+      }
+    },
+    "Decides its own permissions. It may run commands, use the web and read other folders without asking." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "権限を自分で決めます。確認せずにコマンドを実行し、Webを使い、ほかのフォルダを読むことがあります。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自行决定权限。可能不询问即运行命令、使用网络和读取其他文件夹。"
           }
         }
       }
@@ -1858,18 +2111,34 @@
         }
       }
     },
-    "Download" : {
+    "Downloading %@" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ダウンロード"
+            "value" : "ダウンロード中 %@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "下载"
+            "value" : "正在下载 %@"
+          }
+        }
+      }
+    },
+    "Downloading…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダウンロード中…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在下载…"
           }
         }
       }
@@ -2318,6 +2587,22 @@
         }
       }
     },
+    "From the %@ app" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@アプリに付属のもの"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "来自 %@ 应用"
+          }
+        }
+      }
+    },
     "General" : {
       "localizations" : {
         "ja" : {
@@ -2429,6 +2714,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "手写体"
+          }
+        }
+      }
+    },
+    "Has nested tags" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下位タグあり"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有子标签"
           }
         }
       }
@@ -2610,6 +2911,23 @@
         }
       }
     },
+    "Highlights" : {
+      "comment" : "a PDF's highlights and notes",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイライト"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高亮"
+          }
+        }
+      }
+    },
     "Highlights and Notes" : {
       "localizations" : {
         "ja" : {
@@ -2642,6 +2960,54 @@
         }
       }
     },
+    "Indigo" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インディゴ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "靛蓝色"
+          }
+        }
+      }
+    },
+    "Install and Relaunch" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インストールして再起動"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安装并重新启动"
+          }
+        }
+      }
+    },
+    "Install on Quit" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "終了時にインストール"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出时安装"
+          }
+        }
+      }
+    },
     "Installed" : {
       "localizations" : {
         "ja" : {
@@ -2654,6 +3020,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已安装"
+          }
+        }
+      }
+    },
+    "Installing…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インストール中…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在安装…"
           }
         }
       }
@@ -3160,6 +3542,22 @@
         }
       }
     },
+    "Nested tags shown" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下位タグを表示中"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已显示子标签"
+          }
+        }
+      }
+    },
     "New Chat" : {
       "localizations" : {
         "ja" : {
@@ -3435,6 +3833,39 @@
         }
       }
     },
+    "No papers shown" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "表示される論文なし"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有可显示的论文"
+          }
+        }
+      }
+    },
+    "None" : {
+      "comment" : "a tag's colour",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "なし"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无"
+          }
+        }
+      }
+    },
     "None installed on this Mac" : {
       "localizations" : {
         "ja" : {
@@ -3463,6 +3894,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "以后"
+          }
+        }
+      }
+    },
+    "Not added" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "追加できませんでした"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未能添加"
+          }
+        }
+      }
+    },
+    "Not added: “%@”" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "追加できませんでした: 「%@」"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未能添加：“%@”"
           }
         }
       }
@@ -3598,6 +4061,22 @@
         }
       }
     },
+    "OK" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "好"
+          }
+        }
+      }
+    },
     "Open Recent" : {
       "localizations" : {
         "ja" : {
@@ -3610,6 +4089,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开最近使用"
+          }
+        }
+      }
+    },
+    "Open Release Page" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リリースページを開く"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开发布页面"
           }
         }
       }
@@ -3674,6 +4169,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "或输入回答"
+          }
+        }
+      }
+    },
+    "Orange" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オレンジ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "橙色"
           }
         }
       }
@@ -3955,38 +4466,6 @@
         }
       }
     },
-    "Proof %@" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Proof %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Proof %@"
-          }
-        }
-      }
-    },
-    "Proof %@ is available" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Proof %@ が利用可能です"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Proof %@ 现已推出"
-          }
-        }
-      }
-    },
     "Proof Help" : {
       "localizations" : {
         "ja" : {
@@ -3999,22 +4478,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Proof 帮助"
-          }
-        }
-      }
-    },
-    "Proof is up to date" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Proof は最新です"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Proof 已是最新版本"
           }
         }
       }
@@ -4198,6 +4661,22 @@
         }
       }
     },
+    "Ready to install." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インストールの準備ができました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已准备好安装。"
+          }
+        }
+      }
+    },
     "Recent" : {
       "localizations" : {
         "ja" : {
@@ -4231,6 +4710,22 @@
         }
       }
     },
+    "Red" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "レッド"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "红色"
+          }
+        }
+      }
+    },
     "Redo" : {
       "localizations" : {
         "ja" : {
@@ -4248,6 +4743,7 @@
       }
     },
     "Relaunch" : {
+      "comment" : "the sidebar's capsule when a newer version is ready, short for Relaunch to Update",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -4281,6 +4777,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要重新启动 %1$@ 以切换到%2$@吗？"
+          }
+        }
+      }
+    },
+    "Relaunch to Update" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再起動してアップデート"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新启动以更新"
           }
         }
       }
@@ -4781,6 +5293,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "衬线体"
+          }
+        }
+      }
+    },
+    "Setting" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置"
           }
         }
       }
@@ -5400,6 +5928,38 @@
         }
       }
     },
+    "Tag" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タグ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标签"
+          }
+        }
+      }
+    },
+    "Teal" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ティール"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蓝绿色"
+          }
+        }
+      }
+    },
     "Text" : {
       "comment" : "Markup tool: text written on the page",
       "localizations" : {
@@ -5645,6 +6205,22 @@
         }
       }
     },
+    "To add an agent, install it from its maker's site: %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エージェントを追加するには、開発元のサイトからインストールしてください：%@。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要添加 Agent，请从其开发者的网站安装：%@。"
+          }
+        }
+      }
+    },
     "Tools" : {
       "localizations" : {
         "ja" : {
@@ -5792,7 +6368,7 @@
       }
     },
     "Update" : {
-      "comment" : "the sidebar's capsule when a newer Proof is out, short for Update Available",
+      "comment" : "the sidebar's capsule when a newer version is out, short for Update Available",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -5820,6 +6396,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "有可用更新"
+          }
+        }
+      }
+    },
+    "Updating" : {
+      "comment" : "the sidebar's capsule while a newer version downloads, short for Updating…",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アップデート中"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在更新"
+          }
+        }
+      }
+    },
+    "Updating…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アップデート中…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在更新…"
           }
         }
       }
@@ -5868,6 +6477,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "显示"
+          }
+        }
+      }
+    },
+    "Views" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ビュー"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "视图"
           }
         }
       }
@@ -6260,6 +6885,30 @@
         }
       }
     },
+    "colour.clear" : {
+      "comment" : "the app's colour: none, the glass untinted (not the verb)",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Clear"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリア"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "透明"
+          }
+        }
+      }
+    },
     "could not listen" : {
       "localizations" : {
         "ja" : {
@@ -6328,6 +6977,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "第 %1$lld 页 · “%2$@”"
+          }
+        }
+      }
+    },
+    "panes.pages" : {
+      "comment" : "a view of a PDF's thumbnails or its table of contents",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Pages"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ページ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "页面"
           }
         }
       }

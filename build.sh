@@ -8,7 +8,13 @@
 #                         The Developer ID is this Mac's "Developer ID Application" certificate unless PROOF_SIGN names
 #                         one; the notary profile is "proof" unless PROOF_NOTARY_PROFILE names another, stored once with
 #                         `xcrun notarytool store-credentials proof`. PROOF_SKIP_NOTARY=1 makes the image without
-#                         notarizing (a try of it; that image is not for anyone else, Gatekeeper refuses it)
+#                         notarizing (a try of it; that image is not for anyone else, Gatekeeper refuses it).
+#                         Beside the image .build/appcast.xml, the feed Proof's updates read from the latest release,
+#                         signed with the Sparkle key in this Mac's login keychain (made once with
+#                         .build/sparkle/bin/generate_keys; Sources/Sparkle/public-key is its public half), the release's
+#                         notes taken from the file RELEASE_NOTES names
+# Proof updates itself with Sparkle (github.com/sparkle-project/Sparkle, MIT), its framework downloaded at the build by
+# Sources/Sparkle/sparkle.sh from the release that script names and checked against its published SHA-256.
 # The languages need xcstringstool and the icon actool (both the full Xcode's); without them Proof is built in English
 # alone and with the system's plain icon, and a release refuses to be built. Proof's core, what it reads from a PDF with
 # no window, is the Swift package Sources/ProofCore (`swift test` there runs its tests, with pdflatex); SyncTeX is read by
@@ -18,12 +24,16 @@ cd "$(dirname "$0")"
 command -v swiftc >/dev/null || { echo "swiftc is missing: xcode-select --install" >&2; exit 1; }
 VERSION=$(cat VERSION); BUILD=$(git rev-list --count HEAD 2>/dev/null || echo 1)
 APP=.build/Proof.app; ID=io.github.kano5266.proof; OPT=-O
+sh Sources/Sparkle/sparkle.sh fetch .build/sparkle
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/en.lproj"
 # the core, built once into .build/proof-core with TeX Live's SyncTeX parser (Sources/ProofCore/Sources/SyncTeXParser,
 # its origin and licence in its README)
 sh Sources/ProofCore/build.sh .build/proof-core
+# a PDF handed to PDFKit so that it reads the words apart (Sources/CommonPDF)
+sh Sources/CommonPDF/build.sh .build/proof-core
 swiftc $OPT -parse-as-library -package-name Proof -target arm64-apple-macosx15.0 -o "$APP/Contents/MacOS/Proof" Sources/Proof/*.swift Sources/Frame/*.swift \
-  -I .build/proof-core -I Sources/ProofCore/Sources/SyncTeXParser/include -L .build/proof-core -lProofCore -lz
+  -I .build/proof-core -I Sources/ProofCore/Sources/SyncTeXParser/include -L .build/proof-core -lProofCore -lCommonPDF -lz \
+  -F .build/sparkle -framework Sparkle -Xlinker -rpath -Xlinker @executable_path/../Frameworks
 # capsule-agents, the Chat's service, run by the app as its child (Sources/Agents)
 swiftc -O -package-name Proof -target arm64-apple-macosx15.0 -o "$APP/Contents/MacOS/capsule-agents" Sources/Agents/*.swift Sources/Frame/AgentsSocket.swift
 # the icon, an Icon Composer document compiled into the bundle's asset catalogue, so macOS shows it at its own size
@@ -56,7 +66,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>$BUILD</string>
   <key>LSMinimumSystemVersion</key><string>15.0</string>
-  <key>NSHighResolutionCapable</key><true/>
+  <key>NSHighResolutionCapable</key><true/>$(sh Sources/Sparkle/sparkle.sh plist kano5266/proof)
   <key>CFBundleDocumentTypes</key><array><dict>
     <key>CFBundleTypeName</key><string>PDF</string>
     <key>CFBundleTypeRole</key><string>Viewer</string>
@@ -69,6 +79,8 @@ if [ "$1" = release ]; then
   SIGN=${PROOF_SIGN:-$(security find-identity -v -p codesigning | awk -F'"' '/Developer ID Application/ {print $2; exit}')}
   PROFILE=${PROOF_NOTARY_PROFILE:-proof}
   [ -n "$SIGN" ] || { echo "release needs a Developer ID Application certificate in the keychain, or PROOF_SIGN" >&2; exit 1; }
+  [ -s Sources/Sparkle/public-key ] || { echo "a release needs Sparkle's public key in Sources/Sparkle/public-key (.build/sparkle/bin/generate_keys -p)" >&2; exit 1; }
+  sh Sources/Sparkle/sparkle.sh embed .build/sparkle "$APP" "$SIGN"
   codesign --force --options runtime --timestamp --sign "$SIGN" "$APP/Contents/MacOS/capsule-agents"
   codesign --force --options runtime --timestamp --sign "$SIGN" "$APP"
   codesign --verify --strict --deep "$APP"
@@ -98,14 +110,18 @@ if [ "$1" = release ]; then
   diskutil eject "$MNT" >/dev/null; rmdir "$MNT"
   diskutil image create from --format ULFO "$RW" "$DMG" >/dev/null 2>&1; rm -f "$RW"
   codesign --force --timestamp --sign "$SIGN" "$DMG"
-  [ "$PROOF_SKIP_NOTARY" = 1 ] && { echo "signed $APP and $DMG with $SIGN: not notarized, not for release"; exit 0; }
+  # the feed signed over the image as it is published, so after its ticket is stapled
+  feed() { sh Sources/Sparkle/sparkle.sh appcast .build/sparkle "$APP" "$DMG" kano5266/proof ${RELEASE_NOTES:+"$RELEASE_NOTES"}; }
+  [ "$PROOF_SKIP_NOTARY" = 1 ] && { feed; echo "signed $APP and $DMG with $SIGN: not notarized, not for release"; exit 0; }
   notarize "$DMG"
   xcrun stapler staple "$DMG"; xcrun stapler validate "$DMG"
   spctl --assess --type open --context context:primary-signature --verbose "$DMG"
+  feed
   echo "built and notarized $DMG, Proof $VERSION ($BUILD)"
   echo "sha256 $(shasum -a 256 "$DMG" | awk '{print $1}')"
   exit 0
 fi
+sh Sources/Sparkle/sparkle.sh embed .build/sparkle "$APP" -
 codesign --force --sign - "$APP"
 [ "$1" = install ] && { rm -rf /Applications/Proof.app; cp -R "$APP" /Applications/Proof.app; echo "installed /Applications/Proof.app"; exit 0; }
 echo "built $APP"

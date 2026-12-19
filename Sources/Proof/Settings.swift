@@ -16,7 +16,7 @@ struct GeneralSettings: View {
     @AppStorage("roundedPages") private var rounded = true   // Corners.swift
     @AppStorage("markMentions") private var markMentions = true   // Cite.swift, Marks.swift's Signs
     @AppStorage("vimKeys") private var vimKeys = true   // Reader.swift's VimKeys
-    @AppStorage("checkForUpdates") private var checkForUpdates = true   // the public Proof's (Update.swift)
+    @AppStorage("checkForUpdates") private var checkForUpdates = true   // SparkleUpdates.swift
     @AppStorage("openIn") private var openIn = ""   // App.opensTabs (Proof.swift): a window each, or tabs of the window in front
     @AppStorage("searchButton") private var search = true   // ReaderPanel.asked
     @AppStorage("zoomButtons") private var zoom = true
@@ -41,7 +41,7 @@ struct GeneralSettings: View {
             Section { Toggle("Vim keys", isOn: $vimKeys) } footer: {
                 Text("j and k scroll, gg and G go to the first and last page, / searches, f clicks with the keyboard.").foregroundStyle(.secondary)
             }
-            Section { Toggle("Check for updates automatically", isOn: $checkForUpdates) }   // Update.swift
+            Section { Toggle("Check for updates automatically", isOn: $checkForUpdates) }
         }
     }
 }

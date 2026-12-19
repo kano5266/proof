@@ -119,7 +119,7 @@ final class ReaderWindow: ReaderPanel, NSWindowDelegate, TabbedWindow {
         window = kind.init(contentRect: NSRect(x: 0, y: 0, width: 760, height: 980),
                            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         super.init(url: url, hosted: false)
-        reader.keepsRecent = true   // its tabs' PDFs kept a while once left, as Papers' tabs keep theirs
+        reader.keepsRecent = true   // its tabs' PDFs kept a while once left
         model.tabs = [url.standardizedFileURL]
         model.showTab = { [weak self] in self?.showTab($0) }
         model.closeTab = { [weak self] in self?.closeTab($0) }
@@ -286,7 +286,11 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         MainActor.assumeIsolated { SettingsWindow.tabs = ProofSettings.tabs }
         ProofChat.clean()
         BuildStore.clean()
-        Updates.shared.start()
+        SparkleUpdates.start(name: "Proof") { [weak self] in
+            guard let w = self?.front ?? self?.readers.values.first else { return false }   // the key window's, else any
+            if !w.sidebarShown { w.toggleContents() }
+            return true
+        }
         var rounded = PageCorners.radius
         NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             guard PageCorners.radius != rounded else { return }
@@ -357,7 +361,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         m.insert(.command(.init(id: "app.updates", title: "Check for Updates…", action: "checkForUpdates:")), at: 1)
         return m
     }
-    @objc func checkForUpdates(_ sender: Any?) { Task { await Updates.shared.check(byHand: true) } }
+    @objc func checkForUpdates(_ sender: Any?) { MainActor.assumeIsolated { SparkleUpdates.shared.checkByHand() } }
     @objc func showChat(_ sender: Any?) { guard proofChatOn, let r = front, r.model.canMark else { return }; r.showPane(.chat) }
     @objc func toggleDiff(_ sender: Any?) { front?.reader.toggleDiff() }
     /// The sidebar's item titled Show or Hide, as Preview's.
@@ -433,6 +437,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 /// The program's start, as Swift asks of a program in more than one file.
 @main enum ProofMain {
     static func main() {
+        AppColour.offeringClear()
         let args = Array(CommandLine.arguments.dropFirst())
         let verbs = ["sync", "open"]
         if let verb = args.first, verbs.contains(verb), Bundle.main.bundleIdentifier != nil,
@@ -498,3 +503,11 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func clear(_ sender: Any?) { NSDocumentController.shared.clearRecentDocuments(sender) }
 }
 
+
+/// A page's links for the trial's commands: those landing on an entry of the reference list, or the others.
+private func trialLinks(on page: PDFPage, in doc: PDFDocument, citations: Bool) -> [PDFAnnotation] {
+    let list = CiteIndex(doc).list
+    return page.annotations.filter { a in
+        a.type == "Link" && LinkFinder.target(of: a) != nil && ((list?.entry(for: a, on: page) != nil) == citations)
+    }
+}

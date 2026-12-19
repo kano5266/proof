@@ -1,5 +1,6 @@
 .build/
 Sources/ProofCore/.swiftpm/
+Sources/CommonPDF/.swiftpm/
 .DS_Store
 demo/*.aux
 demo/*.log

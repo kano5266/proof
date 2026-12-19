@@ -9,11 +9,14 @@ version. See LICENSE.
 These folders are under the MIT License instead, each with its own LICENSE:
 
   Sources/Agents      the service Chat talks to
+  Sources/CommonPDF   a PDF handed to PDFKit so that it reads the words apart
   Sources/Frame       the window's frame, its cards, keys and Chat
   Sources/ProofCore   the core: citations, marks, SyncTeX and the diff
 
 Code by others keeps its own licence, named beside it: TeX Live's SyncTeX
-parser in Sources/ProofCore/Sources/SyncTeXParser.
+parser in Sources/ProofCore/Sources/SyncTeXParser. Sparkle, the updater, is
+downloaded at the build (Sources/Sparkle/sparkle.sh) and keeps its MIT License,
+which the app carries in Contents/Frameworks/Sparkle.framework.
 
 The name "Proof" and the Proof icon (Resources/Proof.icon) are not covered by
 any of these licences: they identify this project, and a version you

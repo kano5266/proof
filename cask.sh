@@ -19,6 +19,7 @@ cask "proof" do
   desc "PDF reader for LaTeX, with SyncTeX both ways"
   homepage "https://github.com/$REPO"
 
+  auto_updates true
   depends_on arch: :arm64
   depends_on macos: :sequoia
 
@@ -26,6 +27,7 @@ cask "proof" do
 
   zap trash: [
     "~/Library/Application Support/io.github.kano5266.proof",
+    "~/Library/Caches/io.github.kano5266.proof",
     "~/Library/Preferences/io.github.kano5266.proof.plist",
   ]
 end
